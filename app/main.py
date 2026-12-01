@@ -73,11 +73,15 @@ async def lifespan(app: FastAPI):
         end2 = loop.time() + 2.0
         while rt.inflight and loop.time() < end2:
             await asyncio.sleep(0.05)
+        from app.api.inference import drain_background
+        await drain_background(5.0)  # terminal writes spawned by cancelled requests
         for t in rt.background:
             t.cancel()
         log(logger, logging.INFO, "shutdown", queued_cancelled=cancelled, inflight_left=rt.inflight)
         await dbm.engine.dispose()
-        await redis_client.get_redis().aclose()
+        r = redis_client.get_redis()
+        await r.aclose()
+        await r.connection_pool.disconnect()
 
 
 app = FastAPI(title="SLAForge", version="2.0.0", lifespan=lifespan,

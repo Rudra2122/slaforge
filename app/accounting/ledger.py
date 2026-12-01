@@ -16,6 +16,10 @@ inference):
   fail():     terminal state + release + outbox, same fencing
   reconcile_expired(): abandoned reservations (worker died) are released and the
               request marked EXPIRED; bumping lease_token fences out a late writer.
+Lock order, everywhere: request_events -> budget_reservations -> tenant_billing_periods.
+(An earlier V2 draft locked the period first in reserve(); concurrent duplicate
+idempotency keys then deadlocked against complete(). Found by
+tests/integration/test_inference_api.py::test_concurrent_same_idempotency_key_single_charge.)
 Hot path = 2 transactions (reserve, complete/fail). QUEUED/RUNNING are tracked in
 memory and their timestamps written at completion; `mark()` exists for deployments
 that want live RUNNING state in Postgres at the cost of a third transaction.
@@ -67,7 +71,7 @@ async def ensure_period(s: AsyncSession, tenant_id: str, today: date) -> None:
     start, end = month_bounds(today)
     await s.execute(text("""
         INSERT INTO tenant_billing_periods (tenant_id, period_start, period_end, budget_micros)
-        SELECT :t, :s, :e, budget_micros FROM tenant_billing_periods
+        SELECT CAST(:t AS varchar), :s, :e, budget_micros FROM tenant_billing_periods
         WHERE tenant_id = :t ORDER BY period_start DESC LIMIT 1
         ON CONFLICT (tenant_id, period_start) DO NOTHING"""), {"t": tenant_id, "s": start, "e": end})
 
@@ -92,6 +96,13 @@ async def reserve(s: AsyncSession, *, request_id: str, tenant_id: str, amount_mi
         RETURNING id""")
     try:
         async with s.begin():
+            # LOCK ORDER (all txns): request_events -> budget_reservations -> tenant_billing_periods
+            await s.execute(text("""
+                INSERT INTO request_events (request_id, tenant_id, idempotency_key, payload_hash, tier, model,
+                    routing_reason, state, deadline_ms, received_at, admitted_at)
+                VALUES (:r, :t, :k, :h, :tier, :m, :rr, 'ADMITTED', :dl, :rcv, :adm)"""),
+                {"r": request_id, "t": tenant_id, "k": idempotency_key, "h": payload_digest, "tier": tier,
+                 "m": model, "rr": routing_reason, "dl": deadline_ms, "rcv": received_at, "adm": now})
             pid = (await s.execute(q, {"amt": amount_micros, "t": tenant_id, "d": today})).scalar_one_or_none()
             if pid is None:
                 exists = (await s.execute(text(
@@ -111,12 +122,6 @@ async def reserve(s: AsyncSession, *, request_id: str, tenant_id: str, amount_mi
                 VALUES (:r, :t, :p, :a, :x)"""),
                 {"r": request_id, "t": tenant_id, "p": pid, "a": amount_micros,
                  "x": now + timedelta(seconds=lease_seconds)})
-            await s.execute(text("""
-                INSERT INTO request_events (request_id, tenant_id, idempotency_key, payload_hash, tier, model,
-                    routing_reason, state, deadline_ms, received_at, admitted_at)
-                VALUES (:r, :t, :k, :h, :tier, :m, :rr, 'ADMITTED', :dl, :rcv, :adm)"""),
-                {"r": request_id, "t": tenant_id, "k": idempotency_key, "h": payload_digest, "tier": tier,
-                 "m": model, "rr": routing_reason, "dl": deadline_ms, "rcv": received_at, "adm": now})
     except IntegrityError as e:
         if "uq_req_idem" in str(e.orig):
             raise DuplicateIdempotencyKey(idempotency_key) from e
@@ -233,31 +238,45 @@ async def fail(s: AsyncSession, *, request_id: str, tenant_id: str, tier: str, m
 
 async def reconcile_expired(s: AsyncSession, limit: int = 500) -> int:
     """Release reservations whose lease expired (owner crashed / hung). Bumps lease_token
-    so a late completion from the old owner is fenced out (StaleCompletion)."""
+    so a late completion from the old owner is fenced out (StaleCompletion).
+    Follows the global lock order (request_events -> reservations -> periods); an
+    earlier version locked reservations first and could deadlock with complete()."""
     now = datetime.now(timezone.utc)
     async with s.begin():
-        rows = (await s.execute(text("""
-            SELECT request_id, tenant_id, period_id, amount_micros FROM budget_reservations
-            WHERE status='ACTIVE' AND expires_at < :now
-            ORDER BY expires_at LIMIT :lim FOR UPDATE SKIP LOCKED"""), {"now": now, "lim": limit})).all()
-        for r in rows:
-            ev = (await s.execute(text("""
-                UPDATE request_events SET state='EXPIRED', error_code='lease_expired', persisted_at=:now,
-                    lease_token = lease_token + 1, charge_micros=0
-                WHERE request_id=:r AND state IN ('ADMITTED','QUEUED','RUNNING')
-                RETURNING tier, model, deadline_ms"""), {"now": now, "r": r.request_id})).first()
-            await s.execute(text(
-                "UPDATE budget_reservations SET status='RELEASED', resolved_at=:now WHERE request_id=:r"),
-                {"now": now, "r": r.request_id})
-            await s.execute(text(
-                "UPDATE tenant_billing_periods SET reserved_micros = reserved_micros - :a WHERE id = :p"),
-                {"a": r.amount_micros, "p": r.period_id})
-            if ev:
-                await s.execute(_OUTBOX_SQL, _outbox("request.terminal", {
-                    "request_id": r.request_id, "tenant_id": r.tenant_id, "tier": ev.tier, "model": ev.model,
-                    "outcome": "EXPIRED", "error_code": "lease_expired", "charge_micros": 0,
-                    "occurred_at": now.isoformat()}))
-    return len(rows)
+        cands = (await s.execute(text("""
+            SELECT request_id FROM budget_reservations WHERE status='ACTIVE' AND expires_at < :now
+            ORDER BY expires_at LIMIT :lim"""), {"now": now, "lim": limit})).scalars().all()
+    n = 0
+    for rid in cands:
+        try:
+            async with s.begin():
+                ev = (await s.execute(text("""
+                    UPDATE request_events SET state='EXPIRED', error_code='lease_expired', persisted_at=:now,
+                        lease_token = lease_token + 1, charge_micros=0
+                    WHERE request_id=:r AND state IN ('ADMITTED','QUEUED','RUNNING')
+                    RETURNING tenant_id, tier, model, deadline_ms"""), {"now": now, "r": rid})).first()
+                resv = (await s.execute(text("""
+                    UPDATE budget_reservations SET status='RELEASED', resolved_at=:now
+                    WHERE request_id=:r AND status='ACTIVE' AND expires_at < :now
+                    RETURNING period_id, amount_micros, tenant_id"""), {"now": now, "r": rid})).first()
+                if resv is None:
+                    raise _Skip()  # owner finished first: roll back the event update too
+                await s.execute(text(
+                    "UPDATE tenant_billing_periods SET reserved_micros = reserved_micros - :a WHERE id = :p"),
+                    {"a": resv.amount_micros, "p": resv.period_id})
+                if ev:
+                    await s.execute(_OUTBOX_SQL, _outbox("request.terminal", {
+                        "request_id": rid, "tenant_id": ev.tenant_id, "tier": ev.tier, "model": ev.model,
+                        "outcome": "EXPIRED", "error_code": "lease_expired", "charge_micros": 0,
+                        "occurred_at": now.isoformat()}))
+                n += 1
+        except _Skip:
+            continue
+    return n
+
+
+class _Skip(Exception):
+    pass
 
 
 async def reconciliation_report(s: AsyncSession) -> dict:

@@ -41,33 +41,71 @@ _IDEM_RE = re.compile(r"^[A-Za-z0-9_\-:.]{1,128}$")
 _DB_ERRORS = (OperationalError, DBAPIError, OSError, asyncio.TimeoutError, ConnectionError)
 
 
+# Terminal writes run in DETACHED tasks. Starlette/anyio cancel scopes are level-triggered:
+# once a request is cancelled, *every* later await in that scope raises again, so
+# "catch CancelledError, then await the DB write" silently skips the write. A tracked
+# background task outlives the cancelled scope; shutdown drains this set.
+_BACKGROUND: set[asyncio.Task] = set()
+
+
+def _spawn(coro) -> asyncio.Task:
+    t = asyncio.ensure_future(coro)
+    _BACKGROUND.add(t)
+    t.add_done_callback(_BACKGROUND.discard)
+    return t
+
+
+async def drain_background(timeout: float) -> int:
+    pending = list(_BACKGROUND)
+    if pending:
+        await asyncio.wait(pending, timeout=timeout)
+    return len(pending)
+
+
+async def _run_to_completion(coro_fn, on_committed_after_cancel=None):
+    """Run a DB transaction in a detached task. If the caller is cancelled, the txn
+    still finishes; if it committed, `on_committed_after_cancel(result)` is spawned
+    as a tracked background task (we cannot await inside a cancelled anyio scope)."""
+    task = _spawn(coro_fn())
+    try:
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        if on_committed_after_cancel is not None:
+            def _cb(t: asyncio.Task):
+                if not t.cancelled() and t.exception() is None:
+                    _spawn(on_committed_after_cancel(t.result()))
+            task.add_done_callback(_cb)
+        raise
+
+
 class _Terminated(Exception):
     def __init__(self, exc):
         self.exc = exc
 
 
-async def _finalize_failure(*, request_id, principal, tier, model, outcome, code, tl, deadline_ms):
-    """Write a terminal non-success state. Shielded so cancellation cannot skip it.
-    If Postgres is unreachable the reservation lease expires and the reconciler
-    finalises the request as EXPIRED instead (documented failure model)."""
-    e2e = tl.e2e_ms_now()
-
-    async def _do():
-        try:
-            async with dbm.SessionLocal() as s:
-                await ledger.fail(s, request_id=request_id, tenant_id=principal.tenant_id, tier=tier,
-                                  model=model, outcome=outcome, error_code=code, e2e_ms=e2e,
-                                  deadline_ms=deadline_ms, lease_token=1)
-        except _DB_ERRORS as e:
-            M.DEP_ERRORS.labels("postgres", "fail_write").inc()
-            log(logger, logging.ERROR, "terminal write failed; reconciler will expire",
-                request_id=request_id, error=str(e))
-
-    await asyncio.shield(_do())
+async def _write_failure(*, request_id, principal, tier, model, outcome, code, e2e, deadline_ms):
+    try:
+        async with dbm.SessionLocal() as s:
+            await ledger.fail(s, request_id=request_id, tenant_id=principal.tenant_id, tier=tier,
+                              model=model, outcome=outcome, error_code=code, e2e_ms=e2e,
+                              deadline_ms=deadline_ms, lease_token=1)
+    except _DB_ERRORS as e:
+        M.DEP_ERRORS.labels("postgres", "fail_write").inc()
+        log(logger, logging.ERROR, "terminal write failed; reconciler will expire",
+            request_id=request_id, error=str(e))
     M.REQUESTS_TERMINAL.labels(tier, model or "none", outcome).inc()
     M.E2E_LATENCY.labels(tier, outcome).observe(e2e / 1000)
     if outcome in ("TIMED_OUT", "EXPIRED"):
         M.DEADLINE_MISSES.labels(tier, outcome.lower()).inc()
+
+
+async def _finalize_failure(*, request_id, principal, tier, model, outcome, code, tl, deadline_ms):
+    """Write a terminal non-success state; survives cancellation of the caller.
+    If Postgres is unreachable the reservation lease expires and the reconciler
+    finalises the request as EXPIRED instead (documented failure model)."""
+    t = _spawn(_write_failure(request_id=request_id, principal=principal, tier=tier, model=model,
+                              outcome=outcome, code=code, e2e=tl.e2e_ms_now(), deadline_ms=deadline_ms))
+    await asyncio.shield(t)  # if *we* are cancelled here, the task still completes
 
 
 @router.post("/inference/")
@@ -100,7 +138,9 @@ async def run_inference(payload: InferenceRequest, principal: Principal = Depend
         try:
             async with dbm.SessionLocal() as s:
                 prev = await ledger.lookup_idempotent(s, principal.tenant_id, idempotency_key)
-        except _DB_ERRORS:
+        except _DB_ERRORS as e:
+            M.DEP_ERRORS.labels("postgres", "idempotency_lookup").inc()
+            log(logger, logging.ERROR, "idempotency lookup failed", error=f"{type(e).__name__}: {e}"[:500])
             raise reject(503, "ledger_unavailable", "dependency", headers={"Retry-After": "1"})
         if prev:
             if prev["payload_hash"] != digest:
@@ -162,14 +202,21 @@ async def _admitted_path(rt, tl, deadline, contract, principal, payload, idempot
     tier = principal.tier
     reserve_amt = max_cost_micros(model, n_in, payload.max_tokens)
     t0 = now_ns()
-    try:
+
+    async def _reserve():
         async with dbm.SessionLocal() as s:
-            await ledger.reserve(s, request_id=request_id, tenant_id=principal.tenant_id,
-                                 amount_micros=reserve_amt, tier=tier, model=model,
-                                 routing_reason=dec.reason.value, deadline_ms=contract.deadline_ms,
-                                 idempotency_key=idempotency_key, payload_digest=digest,
-                                 received_at=tl.wall_received,
-                                 lease_seconds=(contract.deadline_ms / 1000) + settings.reservation_grace_s)
+            return await ledger.reserve(s, request_id=request_id, tenant_id=principal.tenant_id,
+                                        amount_micros=reserve_amt, tier=tier, model=model,
+                                        routing_reason=dec.reason.value, deadline_ms=contract.deadline_ms,
+                                        idempotency_key=idempotency_key, payload_digest=digest,
+                                        received_at=tl.wall_received,
+                                        lease_seconds=(contract.deadline_ms / 1000) + settings.reservation_grace_s)
+    async def _cancelled_after_admit(_):
+        await _write_failure(request_id=request_id, principal=principal, tier=tier, model=model,
+                             outcome="CANCELLED", code="cancel_during_admission", e2e=tl.e2e_ms_now(),
+                             deadline_ms=contract.deadline_ms)
+    try:
+        await _run_to_completion(_reserve, _cancelled_after_admit)
     except ledger.BudgetExhausted:
         M.ADMISSION_REJECTED.labels(tier, "budget").inc()
         raise err(402, "budget_exhausted")
@@ -179,8 +226,9 @@ async def _admitted_path(rt, tl, deadline, contract, principal, payload, idempot
     except ledger.DuplicateIdempotencyKey:
         M.ADMISSION_REJECTED.labels(tier, "idempotency").inc()
         raise err(409, "request_in_progress")
-    except _DB_ERRORS:
+    except _DB_ERRORS as e:
         M.DEP_ERRORS.labels("postgres", "reserve").inc()
+        log(logger, logging.ERROR, "reserve failed", request_id=request_id, error=f"{type(e).__name__}: {e}"[:500])
         M.ADMISSION_REJECTED.labels(tier, "dependency").inc()
         raise err(503, "ledger_unavailable", headers={"Retry-After": "1"})
     M.STAGE_LATENCY.labels("reserve").observe((now_ns() - t0) / 1e9)
@@ -266,18 +314,21 @@ async def _admitted_path(rt, tl, deadline, contract, principal, payload, idempot
     for attempt in range(3):
         e2e = tl.e2e_ms_now()
         response["latency"] = {"e2e_ms": round(e2e, 3), "queue_ms": tl.queue_ms(), "exec_ms": round(exec_ms, 3)}
-        try:
+        final_resp = {**response, "charge_micros": min(actual, reserve_amt),
+                      "cost_usd": micros_to_usd_str(min(actual, reserve_amt)),
+                      "deadline_met": e2e <= contract.deadline_ms}
+
+        async def _complete(e2e=e2e, final_resp=final_resp):
             async with dbm.SessionLocal() as s:
-                res = await asyncio.shield(ledger.complete(
+                return await ledger.complete(
                     s, request_id=request_id, tenant_id=principal.tenant_id, tier=tier, model=model,
                     lease_token=1, prompt_tokens=result.prompt_tokens,
                     completion_tokens=result.completion_tokens, actual_micros=actual,
                     pricing_version=settings.pricing_version, deadline_ms=contract.deadline_ms,
                     e2e_ms=e2e, queue_ms=tl.queue_ms(), exec_ms=exec_ms, queued_at=tl.wall_queued,
-                    started_at=tl.wall_started, finished_at=tl.wall_finished,
-                    response={**response, "charge_micros": min(actual, reserve_amt),
-                              "cost_usd": micros_to_usd_str(min(actual, reserve_amt)),
-                              "deadline_met": e2e <= contract.deadline_ms}))
+                    started_at=tl.wall_started, finished_at=tl.wall_finished, response=final_resp)
+        try:
+            res = await _run_to_completion(_complete)
             break
         except ledger.StaleCompletion:
             M.REQUESTS_TERMINAL.labels(tier, model, "STALE").inc()

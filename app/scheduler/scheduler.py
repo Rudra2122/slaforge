@@ -79,6 +79,7 @@ class ModelScheduler:
         self.queues: dict[str, deque[Job]] = {"realtime": deque(), "standard": deque(), "batch": deque()}
         self.deficit = {"standard": 0.0, "batch": 0.0}
         self._drr_order = deque(["standard", "batch"])
+        self._turn_fresh = True
         self.closed = False
         # counters for telemetry/tests
         self.stats = {"dispatched": 0, "expired_in_queue": 0, "rejected_full": 0, "cancelled": 0}
@@ -176,7 +177,8 @@ class ModelScheduler:
         rq = self.queues["realtime"]
         while rq and self._can_run("realtime"):
             self._grant(rq.popleft())
-        # 2) DRR between standard and batch
+        # 2) DRR between standard and batch: each queue receives one quantum per turn,
+        #    serves while its deficit covers the head job's cost, then yields the turn.
         guard = 0
         while self._can_run("standard") and (self.queues["standard"] or self.queues["batch"]):
             guard += 1
@@ -186,17 +188,22 @@ class ModelScheduler:
             q = self.queues[tier]
             if not q:
                 self.deficit[tier] = 0.0
-                self._drr_order.rotate(-1)
+                self._next_turn()
                 continue
-            head = q[0]
-            if self.deficit[tier] < head.est_exec_ms:
+            if self._turn_fresh:
                 self.deficit[tier] += WEIGHTS[tier] * QUANTUM_MS
-                if self.deficit[tier] < head.est_exec_ms:
-                    self._drr_order.rotate(-1)
-                    continue
-            q.popleft()
-            if self._grant(head):
-                self.deficit[tier] -= head.est_exec_ms
+                self._turn_fresh = False
+            head = q[0]
+            if self.deficit[tier] >= head.est_exec_ms:
+                q.popleft()
+                if self._grant(head):
+                    self.deficit[tier] -= head.est_exec_ms
+            else:
+                self._next_turn()
+
+    def _next_turn(self) -> None:
+        self._drr_order.rotate(-1)
+        self._turn_fresh = True
 
     def close(self) -> int:
         """Shutdown: stop accepting, cancel everything queued. Returns cancelled count."""

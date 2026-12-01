@@ -56,3 +56,6 @@ def downgrade() -> None:
     op.drop_table('tenants')
     op.drop_table('request_logs')
     # ### end Alembic commands ###
+    # V2 fix: the original downgrade left the PG enum type behind, so a later
+    # upgrade failed with 'type "slatier" already exists'.
+    sa.Enum(name='slatier').drop(op.get_bind(), checkfirst=True)
