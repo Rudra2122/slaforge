@@ -167,7 +167,8 @@ def main() -> None:
             else:
                 r = httpx.post(f"{host}/tenants/", json={"name": t, "sla_tier": t, "requests_per_minute": a.quota_rpm,
                                                        "monthly_budget_usd": 1_000_000})
-            r.raise_for_status()
+            if r.status_code >= 400:
+                raise SystemExit(f"tenant creation failed for {t}: {r.status_code} {r.text[:300]}")
             keys[t] = r.json()["api_key"]
         kf = os.path.join("/tmp", f"keys_{run_id}.json")  # keys never written into results/
         json.dump(keys, open(kf, "w"))

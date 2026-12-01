@@ -27,9 +27,11 @@ async def test_backend_failure_releases_budget_and_records_failed(client, make_t
     assert (await recon())["ok"]
 
 
-async def test_breaker_opens_then_router_fails_over(client, make_tenant):
+async def test_breaker_opens_then_router_fails_over(client, make_tenant, monkeypatch):
+    from app.routing.router import PREFERENCES
     _, key = await make_tenant("standard")
     rt = rtm.get()
+    monkeypatch.setattr(rt.router, "prefs", PREFERENCES["quality_first"])
     FAULTS["large"].fail_rate = 1.0
     FAULTS["small"].fail_rate = 0.0
     # warm estimator so large looks feasible
@@ -215,3 +217,15 @@ async def test_db_pool_exhaustion_is_503_not_500(client, make_tenant, monkeypatc
     assert r.status_code == 503 and r.json()["detail"]["error"] == "ledger_unavailable"
     await hog.close()
     await tiny.dispose()
+
+
+async def test_cold_start_does_not_trap_a_model(client, make_tenant, monkeypatch):
+    """Experiment C regression: with always_large, every realtime request was rejected as
+    'infeasible' because the cold-start estimate (400 ms) >= the 400 ms deadline, so the
+    model never got a sample and stayed cold forever."""
+    from app.config import RoutingPolicy
+    monkeypatch.setattr(rtm.get().router, "policy", RoutingPolicy.ALWAYS_LARGE)
+    _, key = await make_tenant("realtime")
+    r = await infer(client, key)
+    assert r.status_code == 200, r.text
+    assert r.json()["model_used"] == "large"

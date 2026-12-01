@@ -46,7 +46,8 @@ def build(redis) -> Runtime:
                                   settings.breaker_open_s, settings.breaker_half_open_probes) for m in MODELS}
     est = LatencyEstimator(settings.router_window_s, settings.router_min_samples, settings.router_refresh_s,
                            {"small": settings.cold_start_small_ms, "large": settings.cold_start_large_ms})
-    router = FeasibilityRouter(est, schedulers, breakers, settings.router_safety_margin, settings.routing_policy)
+    router = FeasibilityRouter(est, schedulers, breakers, settings.router_safety_margin, settings.routing_policy,
+                               settings.router_preference)
     _rt = Runtime(backends=backends, schedulers=schedulers, breakers=breakers, estimator=est, router=router,
                   admission=Admission(redis, settings.global_max_inflight),
                   context_tokens={"small": settings.small_context_tokens, "large": settings.large_context_tokens})

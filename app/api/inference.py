@@ -240,14 +240,19 @@ async def _admitted_path(rt, tl, deadline, contract, principal, payload, idempot
                   deadline_ms=contract.deadline_ms)
     sched = rt.schedulers[model]
     breaker = rt.breakers[model]
-    p95, _, _ = rt.estimator.p95(model, n_in, payload.max_tokens)
+    p95, _, cold = rt.estimator.p95(model, n_in, payload.max_tokens)
+    # Cold-start trap (found in experiment C): a conservative cold estimate >= deadline made the
+    # scheduler reject every request as infeasible, so the segment never got a sample and never
+    # warmed up. Cold estimates drive ROUTING only; the scheduler's infeasibility check uses
+    # warmed estimates, and the hard deadline timeout still bounds execution.
+    sched_est = 0.0 if cold else p95
     stop = threading.Event()
     allowed_by_breaker = False
     try:
         tl.mark("queued")
         M.QUEUE_DEPTH.labels(model, tier).inc()
         try:
-            slot = await sched.acquire(tier, deadline, est_exec_ms=p95)
+            slot = await sched.acquire(tier, deadline, est_exec_ms=sched_est)
         except QueueFull:
             await _finalize_failure(outcome="REJECTED", code="queue_full", **common)
             raise _Terminated(err(503, "queue_full", headers={"Retry-After": "1"}, request_id=request_id))

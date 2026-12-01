@@ -85,6 +85,10 @@ class Settings(BaseSettings):
 
     # ── routing ────────────────────────────────────────────────────────────
     routing_policy: RoutingPolicy = RoutingPolicy.ADAPTIVE
+    # small_first: cheapest/fastest feasible model; large only as deadline/health fallback.
+    # quality_first: prefer large when feasible. Default is small_first because experiment C
+    # showed no measured benefit for quality_first (model quality is NOT evaluated yet).
+    router_preference: str = Field("small_first", pattern="^(small_first|quality_first)$")
     router_min_samples: int = 20
     router_window_s: float = 60.0
     router_safety_margin: float = 1.2

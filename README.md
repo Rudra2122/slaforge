@@ -1,330 +1,97 @@
 # SLAForge
 
-**Most ML inference platforms treat all tenants equally. SLAForge enforces per-tenant latency contracts at the infrastructure layer so a batch processing tenant can never starve a realtime tenant's SLA, even under 500 concurrent users and maximum load.**
+A multi-tenant inference gateway I built to learn what it actually takes to give tenants latency deadlines and *correct* billing at the same time: deadline-aware admission, a bounded tenant-aware scheduler, a feasibility router, and a Postgres ledger that doesn't lose or double-count money when things crash.
 
-Built with FastAPI, Redis, PostgreSQL, Prometheus, and Grafana. Sustained **558 req/s** with **p95 latency of 28ms** and **zero SLA breaches** across three tenant tiers in a 120-second distributed load test.
+This is V2. V1 claimed more than it could prove. I rebuilt it, wrote tests against real Postgres and Redis, and every number below comes from an artifact in `results/`.
 
-[![Python](https://img.shields.io/badge/Python-3.12-blue.svg)](https://python.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688.svg)](https://fastapi.tiangolo.com)
-[![Redis](https://img.shields.io/badge/Redis-7-red.svg)](https://redis.io)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791.svg)](https://postgresql.org)
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED.svg)](https://docker.com)
-[![Prometheus](https://img.shields.io/badge/Prometheus-Grafana-E6522C.svg)](https://prometheus.io)
-[![p95](https://img.shields.io/badge/p95%20latency-28ms-brightgreen.svg)]()
-[![throughput](https://img.shields.io/badge/throughput-558%20req%2Fs-brightgreen.svg)]()
-[![sla](https://img.shields.io/badge/SLA%20breaches-0-brightgreen.svg)]()
+> **Honest scope:** all V2 measurements so far use a `noop` or `simulated` model backend on a 2-vCPU Linux sandbox, with the load generator on the same box. There are no real-model, power or thermal results yet. See [REMAINING_LIMITATIONS](docs/REMAINING_LIMITATIONS.md).
 
 ---
 
-## Dashboard
+## What V1 got wrong (and how I found out)
 
-| Router Decisions & Cost Attribution |
-|-------------------------------------|
-| ![Dashboard Top](results/dashboard.png) |
+V1 reported **558 req/s, p95 28 ms, zero SLA breaches**. When I went back through it:
 
-| Requests/sec & p95 Latency |
-|---------------------------|
-| ![Dashboard Bottom](results/dashboard1.png) |
+- **The 500s were connection exhaustion.** I re-ran V1 with server logs. Every HTTP 500 was Postgres `FATAL: sorry, too many clients already`: 4 workers × (pool 20 + overflow 40) = 240 connections against `max_connections=100`. The README said "the hot path touches PostgreSQL zero times", but the auth *cache hit* still ran a DB query. → [ROOT_CAUSE_ANALYSIS](docs/ROOT_CAUSE_ANALYSIS.md)
+- **"Zero SLA breaches" was true by construction.** The mock models *returned* `latency_ms=5.0` / `15.0`, and that's what the SLA check compared against.
+- **The rate limiter was commented out**, and it wasn't a token bucket anyway (it was a sliding-window log that counted rejected requests).
+- **Money could disappear.** The flusher did `RPOP` and `GETDEL` *before* the Postgres commit, and cost updates ran inside `except: pass`.
+- **Anyone could create tenants or read any tenant's API key** by id.
+- **The four test files were empty**, and the CI gate turned a missing p95 into `0` and passed.
+- Smaller ones: the README and CSV disagreed (558 vs 553 req/s); the `.gitignore` was a pasted shell heredoc that ignored `results/`; workers raced on `CREATE TYPE` at boot.
 
-*Live Grafana dashboard during a 500-user load test. Zero SLA breaches, routing decisions split across all 3 tiers, cost tracked per tenant in real time.*
+V1 is preserved at tag `v1-baseline`. V0 (synchronous writes) isn't in any history, so `v0-reconstructed` is my reconstruction and is labelled as such.
 
----
-
-## Benchmark Results
-
-Measured on Apple M-series MacBook with 4 Gunicorn workers and 3 distributed Locust workers running simultaneously.
-
-| Metric | Result |
-|--------|--------|
-| Peak throughput | **558 req/s sustained** |
-| Total requests (120s) | **67,066** |
-| Failure rate | **0.74%** |
-| p50 latency | **4ms** |
-| p95 latency | **28ms** |
-| p99 latency | **240ms** |
-| Concurrent users | **500 across 3 SLA tiers** |
-| SLA breaches | **0** |
-| Cross-tenant violations | **0** |
-
-The initial implementation processed 44 req/s. Eliminating synchronous PostgreSQL writes on the hot path and replacing them with Redis-buffered batch inserts scaled throughput to 558 req/s, a **12x improvement** without changing the API contract.
-
----
-
-## Architecture
+## Architecture (V2)
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                     Locust Load Test                            │
-│          500 users · 3 tenant tiers · distributed              │
-└──────────────────────────┬──────────────────────────────────────┘
-                           │ HTTP
-┌──────────────────────────▼──────────────────────────────────────┐
-│               Gunicorn (4 UvicornWorkers)                       │
-│                    FastAPI Application                          │
-│                                                                 │
-│  ┌─────────────┐  ┌──────────────┐  ┌────────────────────────┐ │
-│  │  Auth Layer │  │ Rate Limiter │  │   Adaptive Router      │ │
-│  │  API Key    │  │ Token Bucket │  │  p95 feedback loop     │ │
-│  │  + Redis    │  │  per tenant  │  │  realtime/std/batch    │ │
-│  │  cache      │  │  (pipeline)  │  │  queue depth signal    │ │
-│  └──────┬──────┘  └──────┬───────┘  └───────────┬────────────┘ │
-│         └────────────────┴───────────────────────┘              │
-│                          │                                      │
-│              ┌───────────▼───────────┐                         │
-│              │   Inference Endpoint  │                         │
-│              │  budget → rate limit  │                         │
-│              │  → route → infer      │                         │
-│              │  → cost → metrics     │                         │
-│              │  → buffer log         │                         │
-│              └───────────┬───────────┘                         │
-└──────────────────────────┼──────────────────────────────────────┘
-                           │
-          ┌────────────────┴────────────────┐
-          │                                 │
-┌─────────▼──────────┐          ┌───────────▼────────────────────┐
-│       Redis        │          │          PostgreSQL             │
-│  · Auth cache      │          │  · Tenants + API keys          │
-│  · Rate limit keys │          │  · Request logs (bulk insert)  │
-│  · p95 ring buffer │          │  · Cost attribution            │
-│  · Log buffer      │          │  · SLA breach events           │
-│  · Cost accumulator│          │                                │
-└─────────┬──────────┘          └────────────────────────────────┘
-          │
-┌─────────▼──────────────────────────────────────────────────────┐
-│                   Prometheus + Grafana                          │
-│  p95 latency per tenant    ·    Router decisions (pie)         │
-│  Requests/sec by model     ·    Cost burned per tenant         │
-│  SLA breach rate           ·    Rate limit hits                │
-└────────────────────────────────────────────────────────────────┘
+client ─► auth (digest-keyed versioned cache, 0 DB queries on hit)
+       ─► validation (tenant max_tokens, context = input + max_output ≤ limit, no silent truncation)
+       ─► feasibility router  T̂ = queue + p95_exec(model, in/out bucket) × margin ≤ remaining deadline
+       ─► Redis Lua admission  (rate bucket + token bucket + tenant & global concurrency lease, all-or-nothing)
+       ─► Postgres reserve     (1 round trip: request_events + conditional period UPDATE + reservation)
+       ─► per-model scheduler  (reserved realtime slots, strict realtime priority, DRR standard:batch = 3:1,
+                                bounded queues, expire-if-infeasible)
+       ─► backend              (noop | simulated | real; latency measured by the caller, never self-reported)
+       ─► Postgres complete    (1 round trip, fenced by lease_token: terminal state + ledger + settle +
+                                release + sla_breach + outbox)
+persistence worker: outbox ─► Redis Stream ─► consumer group ─► request_analytics (idempotent) ; XAUTOCLAIM ;
+                    dead-letter ; reconciler expires abandoned reservations
 ```
 
----
+Invariants (all tested): `settled + reserved ≤ budget` (a DB `CHECK`), a request is charged at most once (`UNIQUE` + fencing), and every admitted request reaches exactly one terminal state. → [CONSISTENCY_MODEL](docs/CONSISTENCY_MODEL.md), [SLA_CONTRACTS](docs/SLA_CONTRACTS.md)
 
-## How It Works
+## Results
 
-**The problem this solves:** In a naive multi-tenant inference API, a flood of batch requests from one tenant can consume all available capacity, causing realtime tenants to miss their latency SLAs. SLAForge enforces isolation at every layer so each tenant gets exactly what their contract guarantees regardless of what others are doing.
+Same machine, same open-loop Poisson workload (tier mix 20/50/30), 30 s per point. Latency is client-side, measured from the *intended* send time (coordinated-omission corrected). "Sustains" = 100% success and a valid run (load generator not starved). Full tables: [BENCHMARK_RESULTS](docs/BENCHMARK_RESULTS.md).
 
-**Adaptive routing with live p95 feedback:** The router maintains a 200-sample latency ring buffer in Redis for each model tier. On every request it reads the current p95, compares it against the tenant's SLA budget, checks queue depth, and decides which model to use. This creates a closed feedback loop. As load increases and small model latency drifts upward, standard-tier requests automatically escalate to the large model before the SLA is breached.
+| | sustains | p50 / p99 @100 rps | p50 / p99 @200 rps | under overload |
+|---|---|---|---|---|
+| V0 (reconstructed, sync writes) | ~200 rps | 8.7 / 25.5 ms | 16.0 / 85.2 ms | HTTP 500s |
+| V1 (Redis-buffered) | ~300 rps | 5.5 / 15.5 ms | 6.8 / 42.1 ms | HTTP 500s |
+| V2 (`noop` backend) | ~200 rps | 9.8 / 35.2 ms | 13.5 / 169.3 ms | 429 / 503 / 504, ledger still reconciles |
 
-**Redis-buffered writes:** Every request previously did two synchronous PostgreSQL writes (log + cost deduction), which caused connection pool exhaustion at 50+ concurrent users. Request logs now push to a Redis list and flush to PostgreSQL in bulk every 5 seconds via a background task. Cost deductions accumulate in Redis counters and reconcile on the same schedule. The hot path touches PostgreSQL zero times per request.
+**V2 is slower than V1, and I'm keeping it that way.** V1 is fast because it doesn't durably record anything on the request path. V2 does two Postgres transactions per request so that a crash can't lose a charge or a request. I spent the profiling effort where the evidence pointed:
 
-**Auth caching:** API key lookups are cached in Redis for 5 minutes. Under sustained load, auth overhead drops from a full DB query to a single Redis GET, keeping per-request overhead under 1ms.
+| V2 version | p99 @100 rps | @200 rps | what changed (evidence) |
+|---|---|---|---|
+| first | 86.8 ms | collapsed | — |
+| + one-round-trip txns | 54.8 ms | collapsed | stage metrics: reserve 4.9 ms + complete 6.1 ms ≈ 90% of server time |
+| + no pool pre-ping, pure-ASGI middleware | 35.2 ms | **sustained** | py-spy: pre-ping ≈ 4% of worker CPU; `BaseHTTPMiddleware` on every stack |
 
----
+Every V2 run cross-checks client successes = Postgres `COMPLETED` = Prometheus (aggregated across 4 workers) = ledger rows = analytics rows delivered through the stream. They matched in every run, including overloaded ones.
 
-## Routing Decision Logic
+<!-- experiments B/C (noisy neighbour, routing ablation) are summarised in docs/BENCHMARK_RESULTS.md -->
 
-```
-REALTIME tier  → large model first (lowest latency variance)
-                 fallback to small only if large queue depth > 5
+## Bugs my tests caught in my own V2 code
+1. **Deadlock.** `reserve()` locked the billing period and *then* inserted the request row; duplicate idempotency keys deadlocked against `complete()`. Fixed with one global lock order.
+2. **DRR starvation.** My first deficit round robin never rotated turns, so batch starved 40:0.
+3. **Cancellation leak (1 in 25 runs).** Starlette's middleware runs handlers in an anyio cancel scope, which is level-triggered, so my "catch `CancelledError`, then write CANCELLED" never ran. Terminal writes now run in detached, drained tasks (0 in 40 after the fix).
+4. **Redis pool** raised `MaxConnectionsError` under bursts instead of waiting.
+5. **One HTTP 500 in a benchmark** turned out to be `sqlalchemy.exc.TimeoutError` missing from my handled-errors set.
+6. **Too many round trips.** Above.
 
-STANDARD tier  → small model by default
-                 escalate to large if:
-                   · small p95 > 80% of 1000ms SLA budget, OR
-                   · prompt token count > 200 tokens, OR
-                   · large queue is empty AND small p95 > 50% budget
+Details and the full limitation → fix → evidence table: [ENGINEERING_EVOLUTION](docs/ENGINEERING_EVOLUTION.md). Failure scenarios and their tests: [FAILURE_VALIDATION](docs/FAILURE_VALIDATION.md).
 
-BATCH tier     → always small model, no exceptions
-```
-
-The routing reason is logged on every request in the `routing_reason` response field, making every decision auditable and debuggable in production.
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| API framework | FastAPI 0.111 + Uvicorn |
-| Process manager | Gunicorn 26 (4 UvicornWorkers) |
-| Database | PostgreSQL 16 (SQLAlchemy 2.0, pool_size=20) |
-| Cache / rate limiting | Redis 7 (asyncio client, pipeline ops) |
-| ML workers | AirLLM (mock mode for local dev) |
-| Metrics | Prometheus client + Grafana 10.4 |
-| Load testing | Locust 2.28 (distributed master/worker) |
-| Containerization | Docker Compose |
-| CI/CD | CircleCI |
-
----
-
-## Project Structure
-
-```
-slaforge/
-├── app/
-│   ├── main.py                  # FastAPI entry + background log/cost flusher
-│   ├── config.py                # Pydantic settings
-│   ├── database.py              # SQLAlchemy engine (pool_size=20, overflow=40)
-│   ├── api/
-│   │   ├── auth.py              # API key auth + 5min Redis cache
-│   │   ├── tenants.py           # Tenant CRUD + usage/p95 endpoints
-│   │   └── inference.py         # Core inference endpoint
-│   ├── core/
-│   │   ├── rate_limiter.py      # Redis token bucket (sorted set, pipeline)
-│   │   ├── router.py            # Adaptive router + p95 ring buffer
-│   │   └── cost.py              # Cost calculation + Redis accumulation
-│   ├── models/
-│   │   ├── tenant.py            # Tenant ORM (SLATier enum)
-│   │   └── request_log.py       # Per-request log ORM
-│   ├── workers/
-│   │   ├── small_model.py       # 1.1B model worker (AirLLM / mock)
-│   │   └── large_model.py       # 70B model worker (AirLLM / mock)
-│   └── observability/
-│       └── metrics.py           # 8 custom Prometheus metrics
-├── infra/
-│   ├── prometheus.yml
-│   └── grafana/dashboards/
-├── load_tests/
-│   └── locustfile.py            # 3-tier distributed load test
-├── tests/
-│   ├── test_auth.py
-│   ├── test_router.py
-│   ├── test_rate_limiter.py
-│   └── test_cost.py
-├── .circleci/
-│   └── config.yml               # test job + benchmark job (p95 gate)
-├── docker-compose.yml
-├── requirements.txt
-└── .env.example
-```
-
----
-
-## Quick Start
-
-**Prerequisites:** Python 3.12, Docker Desktop
+## Run it
 
 ```bash
-# Clone and install
-git clone https://github.com/Rudra2122/slaforge.git
-cd slaforge
-python -m venv venv && source venv/bin/activate
-pip install -r requirements.txt
+docker compose up -d postgres redis                    # or local PG16 + Redis 7
+cp .env.example .env                                   # set API_KEY_PEPPER and ADMIN_API_KEY
+make migrate && make api                               # API on :8000 (4 workers)
+make worker                                            # persistence worker (separate process)
 
-# Configure
-cp .env.example .env
-
-# Start infrastructure
-docker compose up -d postgres redis prometheus grafana
-
-# Start server
-gunicorn app.main:app -w 4 -k uvicorn.workers.UvicornWorker --bind 0.0.0.0:8000
+curl -X POST localhost:8000/admin/tenants -H "X-Admin-Key: $ADMIN_API_KEY" \
+     -H 'content-type: application/json' -d '{"name":"acme","sla_tier":"realtime","monthly_budget_usd":"5"}'
+curl -X POST localhost:8000/v2/inference -H "X-API-Key: <key shown once>" -H 'Idempotency-Key: o-1' \
+     -H 'content-type: application/json' -d '{"prompt":"hello","max_tokens":32}'
 ```
 
----
+Tests (needs PG + Redis and a `slaforge_test` database): `make test` → 129 tests, no mocks for Redis atomicity or Postgres transactions.
 
-## API Reference
+Benchmarks: `make bench-smoke`, or `benchmarks/experiments.sh A|R|B|C|D`. Each run writes an immutable `results/<run_id>/` with a manifest (commit, hardware fingerprint, deps, config, checksums). Compare runs with `make gate BASE=… CAND=…`.
 
-**Create a tenant:**
-```bash
-curl -X POST http://localhost:8000/tenants/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "Acme Corp",
-    "sla_tier": "realtime",
-    "requests_per_minute": 1000,
-    "monthly_budget_usd": 500
-  }'
-```
+On a Mac with passwordless `sudo powermetrics`, add `--power` to `run_bench.py` to integrate SoC power over the load window (J/request, J/SLA-compliant request). It's written and unit-tested on synthetic samples, but not yet run on my M3.
 
-**Run inference:**
-```bash
-curl -X POST http://localhost:8000/inference/ \
-  -H "X-API-Key: sf_YOUR_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{"prompt": "Explain distributed systems.", "max_tokens": 128}'
-```
-
-```json
-{
-  "request_id": "cf69d34e-ae9b-4eb2-95e4-0897c640334c",
-  "text": "...",
-  "model_used": "small",
-  "routing_reason": "standard_small_p95_12ms_within_budget",
-  "latency_ms": 5.0,
-  "prompt_tokens": 3,
-  "completion_tokens": 32,
-  "cost_usd": 0.000007,
-  "sla_tier": "standard",
-  "sla_breached": false,
-  "budget_used_pct": 0.001
-}
-```
-
-**Check tenant usage:**
-```bash
-curl http://localhost:8000/tenants/TENANT_ID/usage
-```
-
----
-
-## Observability
-
-8 custom Prometheus metrics exposed at `/metrics`:
-
-| Metric | Type | Description |
-|--------|------|-------------|
-| `slaforge_inference_requests_total` | Counter | Requests by tenant, tier, model, status |
-| `slaforge_inference_latency_ms` | Histogram | Latency distribution by tenant and model |
-| `slaforge_sla_breaches_total` | Counter | SLA violations by tenant and tier |
-| `slaforge_cost_per_request_usd` | Histogram | Cost distribution by tenant and model |
-| `slaforge_tenant_budget_used_usd` | Gauge | Running budget consumption per tenant |
-| `slaforge_rate_limit_hits_total` | Counter | Rejected requests per tenant |
-| `slaforge_routing_decisions_total` | Counter | Router decisions by model and reason |
-| `slaforge_queue_depth` | Gauge | Current queue depth per model |
-
-Grafana dashboard at `http://localhost:3000` (admin/admin). Add Prometheus datasource pointing to `http://prometheus:9090`.
-
----
-
-## Load Testing
-
-```bash
-# Reset tenant budgets before each run
-docker exec -it $(docker ps -q -f ancestor=postgres:16) \
-  psql -U slaforge -d slaforge -c "UPDATE tenants SET cost_used_usd = 0;"
-
-# Master process
-python -m locust -f load_tests/locustfile.py \
-  --master --host=http://localhost:8000 \
-  --users 500 --spawn-rate 100 --run-time 120s --headless \
-  --csv=results/load_test --expect-workers 3
-
-# Worker processes (3 separate terminals)
-python -m locust -f load_tests/locustfile.py --worker
-```
-
-Traffic mix: 100 realtime users (0.1 to 0.5s think time), 250 standard users (0.5 to 2s), 150 batch users (2 to 5s).
-
----
-
-## CI Pipeline
-
-Two jobs run on every push:
-
-**test** runs pytest across auth, router, rate limiter, and cost attribution against live PostgreSQL and Redis services.
-
-**benchmark** starts the server, runs a 30-second Locust load test, and asserts p95 < 500ms. The build fails if a code change introduces a latency regression.
-
-```
-push → test → benchmark (p95 < 500ms gate) → merge
-```
-
----
-
-## Local Development
-
-```bash
-# Single worker with hot reload
-uvicorn app.main:app --reload --port 8000
-
-# Run tests
-pytest tests/ -v --tb=short
-
-# Use real AirLLM models (Apple Silicon / GPU)
-# In .env: USE_MOCK_MODELS=false
-# Downloads TinyLlama 1.1B on first run, runs on M1/M2/M3 without GPU
-```
-
----
-
+## What's next
+Run the experiments on my M3; real small models (`BACKEND_MODE=real`) with token-ID accounting; power + thermal runs; a model-quality eval so the router's "prefer large" is earned rather than assumed; a soak test.

@@ -33,7 +33,11 @@ class RoutingReason(str, Enum):
     STATIC_POLICY = "static_policy"               # ablation baselines
 
 
-PREFERENCE = {"realtime": ["large", "small"], "standard": ["large", "small"], "batch": ["small"]}
+PREFERENCES = {
+    "quality_first": {"realtime": ["large", "small"], "standard": ["large", "small"], "batch": ["small"]},
+    "small_first": {"realtime": ["small", "large"], "standard": ["small", "large"], "batch": ["small"]},
+}
+PREFERENCE = PREFERENCES["quality_first"]  # backwards-compatible name used by unit tests
 
 
 @dataclass
@@ -46,7 +50,8 @@ class RouteDecision:
 
 class FeasibilityRouter:
     def __init__(self, estimator, schedulers: dict, breakers: dict, margin: float,
-                 policy: RoutingPolicy = RoutingPolicy.ADAPTIVE):
+                 policy: RoutingPolicy = RoutingPolicy.ADAPTIVE, preference: str = "quality_first"):
+        self.prefs = PREFERENCES[preference]
         self.est = estimator
         self.sched = schedulers
         self.breakers = breakers
@@ -69,7 +74,7 @@ class FeasibilityRouter:
             pred, cold = self.predict("large", tier, n_in, n_out)
             return RouteDecision("large", RoutingReason.STATIC_POLICY, pred, cold)
 
-        prefs = PREFERENCE[tier]
+        prefs = self.prefs[tier]
         skipped_unhealthy = False
         best_pred = float("inf")
         for i, m in enumerate(prefs):

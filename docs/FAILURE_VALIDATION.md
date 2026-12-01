@@ -1,7 +1,7 @@
 # Failure validation tracker
 
 An item is ✅ only if a test **exists and was executed** against real Postgres 16 + Redis 7
-(`pytest tests` → 128 passed, repeated runs; race-sensitive tests repeated 25–40×).
+(`pytest tests` → 129 passed, repeated runs; race-sensitive tests repeated 15–40×).
 🟡 = partially covered (what's missing is stated). ❌ = not validated.
 
 ## Authentication and security
@@ -80,6 +80,7 @@ An item is ✅ only if a test **exists and was executed** against real Postgres 
 | Client cancellation at any point | ✅ | `::test_client_cancellation_is_terminal_cancelled`, `::test_cancel_at_any_point_never_leaves_request_nonterminal` |
 | Graceful shutdown | ✅ | `::test_graceful_shutdown_cancels_queued_and_settles` |
 | Readiness reflects dependency failure | ✅ | `::test_readiness_reports_dependency_failure` |
+| DB pool exhaustion → 503, not 500 | ✅ | `::test_db_pool_exhaustion_is_503_not_500` (regression for the one 500 seen in experiment A) |
 | Real-model tokenizer counts (code, multilingual, special tokens, EOS) | ❌ | `RealBackend` written; **not executed** — no model weights in the test environment |
 | Model quality evaluation | ❌ | not done; routing ablation measures deadline/goodput only |
 
