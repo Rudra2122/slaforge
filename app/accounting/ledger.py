@@ -76,6 +76,34 @@ async def ensure_period(s: AsyncSession, tenant_id: str, today: date) -> None:
         ON CONFLICT (tenant_id, period_start) DO NOTHING"""), {"t": tenant_id, "s": start, "e": end})
 
 
+class _SlowPath(Exception):
+    pass
+
+
+# One round trip. Data-modifying CTEs; the EXISTS(ev) / FROM p dependencies force the
+# execution (and therefore row-lock) order request_events -> periods -> reservations.
+# Experiment A stage telemetry: the multi-statement version spent 4.9 ms/req in reserve.
+_RESERVE_ONE_TRIP = text("""
+WITH ev AS (
+    INSERT INTO request_events (request_id, tenant_id, idempotency_key, payload_hash, tier, model,
+        routing_reason, state, deadline_ms, received_at, admitted_at)
+    VALUES (:r, :t, :k, :h, :tier, :m, :rr, 'ADMITTED', :dl, :rcv, :adm)
+    RETURNING request_id
+), p AS (
+    UPDATE tenant_billing_periods SET reserved_micros = reserved_micros + :amt
+    WHERE tenant_id = :t AND period_start <= :d AND period_end > :d
+      AND settled_micros + reserved_micros + :amt <= budget_micros
+      AND EXISTS (SELECT 1 FROM ev)
+    RETURNING id
+), rv AS (
+    INSERT INTO budget_reservations (request_id, tenant_id, period_id, amount_micros, expires_at)
+    SELECT CAST(:r AS varchar), CAST(:t AS varchar), p.id, CAST(:amt AS bigint), CAST(:x AS timestamptz) FROM p
+    RETURNING period_id
+)
+SELECT period_id FROM rv
+""")
+
+
 @dataclass
 class Admitted:
     request_id: str
@@ -89,6 +117,21 @@ async def reserve(s: AsyncSession, *, request_id: str, tenant_id: str, amount_mi
                   received_at: datetime, lease_seconds: float) -> Admitted:
     now = datetime.now(timezone.utc)
     today = now.date()
+    params = {"r": request_id, "t": tenant_id, "k": idempotency_key, "h": payload_digest, "tier": tier,
+              "m": model, "rr": routing_reason, "dl": deadline_ms, "rcv": received_at, "adm": now,
+              "amt": amount_micros, "d": today, "x": now + timedelta(seconds=lease_seconds)}
+    try:
+        async with s.begin():
+            pid = (await s.execute(_RESERVE_ONE_TRIP, params)).scalar_one_or_none()
+            if pid is None:
+                raise _SlowPath()  # budget exhausted OR period missing: roll back, decide below
+        return Admitted(request_id, pid, amount_micros)
+    except _SlowPath:
+        pass
+    except IntegrityError as e:
+        if "uq_req_idem" in str(e.orig):
+            raise DuplicateIdempotencyKey(idempotency_key) from e
+        raise
     q = text("""
         UPDATE tenant_billing_periods SET reserved_micros = reserved_micros + :amt
         WHERE tenant_id = :t AND period_start <= :d AND period_end > :d
@@ -150,55 +193,77 @@ def _outbox(event_type: str, payload: dict) -> dict:
 _OUTBOX_SQL = text("INSERT INTO outbox_events (event_id, event_type, payload) VALUES (:e, :ty, CAST(:p AS jsonb))")
 
 
+_COMPLETE_ONE_TRIP = text("""
+WITH ev AS (
+    UPDATE request_events SET state='COMPLETED', execution_started_at=:st, execution_completed_at=:fin,
+        queued_at=:qa, persisted_at=:now, e2e_ms=:e2e, queue_ms=:q, exec_ms=:x, prompt_tokens=:pt,
+        completion_tokens=:ct, pricing_version=:pv, response_json=CAST(:resp AS jsonb),
+        charge_micros = LEAST(CAST(:actual AS bigint),
+                              (SELECT amount_micros FROM budget_reservations WHERE request_id = :r))
+    WHERE request_id=:r AND state IN ('ADMITTED','QUEUED','RUNNING') AND lease_token=:lt
+    RETURNING request_id
+), rv AS (
+    UPDATE budget_reservations SET status='SETTLED', resolved_at=:now
+    WHERE request_id=:r AND status='ACTIVE' AND EXISTS (SELECT 1 FROM ev)
+    RETURNING period_id, amount_micros
+), chg AS (
+    SELECT period_id, amount_micros AS reserved, LEAST(CAST(:actual AS bigint), amount_micros) AS charge FROM rv
+), led AS (
+    INSERT INTO request_ledger (request_id, tenant_id, period_id, charge_micros, overage_micros,
+        prompt_tokens, completion_tokens, model, pricing_version)
+    SELECT CAST(:r AS varchar), CAST(:t AS varchar), period_id, charge, CAST(:actual AS bigint) - charge,
+           CAST(:pt AS integer), CAST(:ct AS integer), CAST(:m AS varchar), CAST(:pv AS varchar) FROM chg
+    RETURNING 1
+), per AS (
+    UPDATE tenant_billing_periods tp SET settled_micros = tp.settled_micros + chg.charge,
+        reserved_micros = tp.reserved_micros - chg.reserved
+    FROM chg WHERE tp.id = chg.period_id
+    RETURNING tp.id
+), br AS (
+    INSERT INTO sla_breaches (request_id, tenant_id, tier, kind, deadline_ms, observed_ms)
+    SELECT CAST(:r AS varchar), CAST(:t AS varchar), CAST(:tier AS varchar), 'deadline_miss',
+           CAST(:dlm AS integer), CAST(:e2e AS double precision) FROM chg WHERE CAST(:breached AS boolean)
+    ON CONFLICT DO NOTHING
+    RETURNING 1
+), ob AS (
+    INSERT INTO outbox_events (event_id, event_type, payload)
+    SELECT CAST(:e AS varchar), CAST(:ty AS varchar),
+           CAST(:p AS jsonb) || jsonb_build_object('charge_micros', chg.charge) FROM chg
+    RETURNING 1
+)
+SELECT (SELECT count(*) FROM ev) AS ev_n, (SELECT charge FROM chg) AS charge,
+       (SELECT count(*) FROM per) AS per_n, (SELECT count(*) FROM led) AS led_n,
+       (SELECT count(*) FROM ob) AS ob_n
+""")
+
+
 async def complete(s: AsyncSession, *, request_id: str, tenant_id: str, tier: str, model: str,
                    lease_token: int, prompt_tokens: int, completion_tokens: int, actual_micros: int,
                    pricing_version: str, deadline_ms: int, e2e_ms: float, queue_ms: float | None,
                    exec_ms: float | None, queued_at, started_at, finished_at, response: dict) -> dict:
+    """One round trip (data-modifying CTEs). Fenced on (non-terminal state, lease_token)
+    and an ACTIVE reservation. Lock order enforced by CTE dependencies:
+    request_events (ev) -> budget_reservations (rv, needs ev) -> periods (per, needs rv).
+    Experiment A stage telemetry: the 8-statement version spent 6.1 ms/req here."""
     now = datetime.now(timezone.utc)
+    breached = deadline_ms is not None and e2e_ms > deadline_ms
+    ob = _outbox("request.terminal", {
+        "request_id": request_id, "tenant_id": tenant_id, "tier": tier, "model": model,
+        "outcome": "COMPLETED", "e2e_ms": e2e_ms, "queue_ms": queue_ms, "exec_ms": exec_ms,
+        "prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens,
+        "occurred_at": now.isoformat()})
+    params = {"qa": queued_at, "st": started_at, "fin": finished_at, "now": now, "e2e": e2e_ms, "q": queue_ms,
+              "x": exec_ms, "pt": prompt_tokens, "ct": completion_tokens, "pv": pricing_version,
+              "resp": json.dumps(response), "r": request_id, "lt": lease_token, "actual": actual_micros,
+              "t": tenant_id, "m": model, "tier": tier, "dlm": deadline_ms or 0, "breached": breached, **ob}
     async with s.begin():
-        upd = await s.execute(text("""
-            UPDATE request_events SET state='COMPLETED', execution_started_at=:st, execution_completed_at=:fin,
-                queued_at=:qa, persisted_at=:now, e2e_ms=:e2e, queue_ms=:q, exec_ms=:x, prompt_tokens=:pt,
-                completion_tokens=:ct, pricing_version=:pv, response_json=CAST(:resp AS jsonb)
-            WHERE request_id=:r AND state IN ('ADMITTED','QUEUED','RUNNING') AND lease_token=:lt"""),
-            {"qa": queued_at, "st": started_at, "fin": finished_at, "now": now, "e2e": e2e_ms, "q": queue_ms, "x": exec_ms,
-             "pt": prompt_tokens, "ct": completion_tokens, "pv": pricing_version,
-             "resp": json.dumps(response), "r": request_id, "lt": lease_token})
-        if upd.rowcount != 1:
-            raise StaleCompletion(request_id)
-        resv = (await s.execute(text("""
-            UPDATE budget_reservations SET status='SETTLED', resolved_at=:now
-            WHERE request_id=:r AND status='ACTIVE' RETURNING period_id, amount_micros"""),
-            {"now": now, "r": request_id})).first()
-        if resv is None:
-            raise StaleCompletion(request_id)
-        period_id, reserved = resv
-        charge = min(actual_micros, reserved)
-        overage = actual_micros - charge  # >0 only if a backend broke the max_tokens contract
-        await s.execute(text("""
-            INSERT INTO request_ledger (request_id, tenant_id, period_id, charge_micros, overage_micros,
-                prompt_tokens, completion_tokens, model, pricing_version)
-            VALUES (:r, :t, :p, :c, :o, :pt, :ct, :m, :pv)"""),
-            {"r": request_id, "t": tenant_id, "p": period_id, "c": charge, "o": overage,
-             "pt": prompt_tokens, "ct": completion_tokens, "m": model, "pv": pricing_version})
-        await s.execute(text("""
-            UPDATE tenant_billing_periods SET settled_micros = settled_micros + :c,
-                reserved_micros = reserved_micros - :res WHERE id = :p"""),
-            {"c": charge, "res": reserved, "p": period_id})
-        await s.execute(text("UPDATE request_events SET charge_micros=:c WHERE request_id=:r"),
-                        {"c": charge, "r": request_id})
-        breached = deadline_ms is not None and e2e_ms > deadline_ms
-        if breached:
-            await s.execute(text("""
-                INSERT INTO sla_breaches (request_id, tenant_id, tier, kind, deadline_ms, observed_ms)
-                VALUES (:r, :t, :tier, 'deadline_miss', :d, :o) ON CONFLICT DO NOTHING"""),
-                {"r": request_id, "t": tenant_id, "tier": tier, "d": deadline_ms, "o": e2e_ms})
-        await s.execute(_OUTBOX_SQL, _outbox("request.terminal", {
-            "request_id": request_id, "tenant_id": tenant_id, "tier": tier, "model": model,
-            "outcome": "COMPLETED", "e2e_ms": e2e_ms, "queue_ms": queue_ms, "exec_ms": exec_ms,
-            "prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens,
-            "charge_micros": charge, "occurred_at": now.isoformat()}))
-    return {"charge_micros": charge, "overage_micros": overage, "deadline_missed": breached}
+        row = (await s.execute(_COMPLETE_ONE_TRIP, params)).one()
+        if row.ev_n != 1 or row.charge is None:
+            raise StaleCompletion(request_id)  # rolls back any partial effect of the statement
+        if not (row.per_n == row.led_n == row.ob_n == 1):
+            raise RuntimeError(f"completion invariant broken for {request_id}: {row}")
+        charge = int(row.charge)
+    return {"charge_micros": charge, "overage_micros": actual_micros - charge, "deadline_missed": breached}
 
 
 async def fail(s: AsyncSession, *, request_id: str, tenant_id: str, tier: str, model: str | None,

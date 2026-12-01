@@ -149,20 +149,19 @@ async def test_settlement_goes_to_reservation_period_across_boundary():
 
 
 async def test_transaction_failure_leaves_no_partial_state(monkeypatch):
+    """Corrupt the outbox payload so the LAST write of the completion statement fails
+    after the earlier writes (event update, settle, ledger) have executed."""
     tid = await tenant_with_budget(1_000_000)
     rid = await reserve(tid, 100_000)
     orig = ledger._outbox
-
-    def boom(*a, **k):
-        raise RuntimeError("crash inside completion txn")
-    monkeypatch.setattr(ledger, "_outbox", boom)
-    with pytest.raises(RuntimeError):
+    monkeypatch.setattr(ledger, "_outbox", lambda *a, **k: {**orig(*a, **k), "p": "{not json"})
+    with pytest.raises(Exception):
         await complete(tid, rid, 30_000)
     monkeypatch.setattr(ledger, "_outbox", orig)
-    # nothing from the failed txn is visible
     assert await scalar("SELECT count(*) FROM request_ledger") == 0
     assert await scalar("SELECT state FROM request_events WHERE request_id=:r", r=rid) == "ADMITTED"
     assert await scalar("SELECT settled_micros FROM tenant_billing_periods WHERE tenant_id=:t", t=tid) == 0
+    assert await scalar("SELECT status FROM budget_reservations WHERE request_id=:r", r=rid) == "ACTIVE"
     await complete(tid, rid, 30_000)   # retry succeeds exactly once
     assert (await recon())["ok"]
 

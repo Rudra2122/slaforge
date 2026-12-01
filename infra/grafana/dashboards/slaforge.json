@@ -1,0 +1,364 @@
+{
+ "title": "SLAForge V2",
+ "uid": "slaforge-v2",
+ "schemaVersion": 39,
+ "time": {
+  "from": "now-30m",
+  "to": "now"
+ },
+ "templating": {
+  "list": [
+   {
+    "name": "DS",
+    "type": "datasource",
+    "query": "prometheus"
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "timeseries",
+   "title": "E2E latency p95 / p99 by tier (aggregate buckets FIRST, then quantile)",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "histogram_quantile(0.95, sum by (le, tier) (rate(slaforge_e2e_latency_seconds_bucket{outcome=\"COMPLETED\"}[1m])))",
+     "legendFormat": "p95 {{tier}}",
+     "refId": "A"
+    },
+    {
+     "expr": "histogram_quantile(0.99, sum by (le, tier) (rate(slaforge_e2e_latency_seconds_bucket{outcome=\"COMPLETED\"}[1m])))",
+     "legendFormat": "p99 {{tier}}",
+     "refId": "B"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "type": "timeseries",
+   "title": "Terminal outcomes / s",
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum by (tier, outcome) (rate(slaforge_requests_terminal_total[1m]))",
+     "legendFormat": "{{tier}} {{outcome}}",
+     "refId": "A"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "type": "timeseries",
+   "title": "Admission rejections / s by reason",
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum by (tier, reason) (rate(slaforge_admission_rejected_total[1m]))",
+     "legendFormat": "{{tier}} {{reason}}",
+     "refId": "A"
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "type": "timeseries",
+   "title": "Deadline misses / s",
+   "gridPos": {
+    "x": 12,
+    "y": 8,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum by (tier, kind) (rate(slaforge_deadline_misses_total[1m]))",
+     "legendFormat": "{{tier}} {{kind}}",
+     "refId": "A"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "type": "timeseries",
+   "title": "Queue depth (cluster) and running",
+   "gridPos": {
+    "x": 0,
+    "y": 16,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum by (model, tier) (slaforge_queue_depth)",
+     "legendFormat": "queued {{model}}/{{tier}}",
+     "refId": "A"
+    },
+    {
+     "expr": "sum by (model) (slaforge_running)",
+     "legendFormat": "running {{model}}",
+     "refId": "B"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "type": "timeseries",
+   "title": "Routing decisions / s",
+   "gridPos": {
+    "x": 12,
+    "y": 16,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum by (tier, model, reason) (rate(slaforge_routing_decisions_total[1m]))",
+     "legendFormat": "{{tier}}\u2192{{model}} {{reason}}",
+     "refId": "A"
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "type": "timeseries",
+   "title": "Router prediction ratio p50/p90 (actual/predicted)",
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "histogram_quantile(0.5, sum by (le, model) (rate(slaforge_route_prediction_ratio_bucket[5m])))",
+     "legendFormat": "p50 {{model}}",
+     "refId": "A"
+    },
+    {
+     "expr": "histogram_quantile(0.9, sum by (le, model) (rate(slaforge_route_prediction_ratio_bucket[5m])))",
+     "legendFormat": "p90 {{model}}",
+     "refId": "B"
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "type": "timeseries",
+   "title": "Stage latency p95",
+   "gridPos": {
+    "x": 12,
+    "y": 24,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "histogram_quantile(0.95, sum by (le, stage) (rate(slaforge_stage_latency_seconds_bucket[1m])))",
+     "legendFormat": "{{stage}}",
+     "refId": "A"
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "type": "timeseries",
+   "title": "Persistence: outbox backlog, stream pending, consumer results",
+   "gridPos": {
+    "x": 0,
+    "y": 32,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "slaforge_outbox_backlog",
+     "legendFormat": "outbox backlog",
+     "refId": "A"
+    },
+    {
+     "expr": "slaforge_stream_pending",
+     "legendFormat": "stream pending",
+     "refId": "B"
+    },
+    {
+     "expr": "sum by (result) (rate(slaforge_persist_events_total[1m]))",
+     "legendFormat": "{{result}}/s",
+     "refId": "C"
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "type": "timeseries",
+   "title": "Dependency errors / s, breakers, event-loop lag p99",
+   "gridPos": {
+    "x": 12,
+    "y": 32,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum by (dependency, kind) (rate(slaforge_dependency_errors_total[1m]))",
+     "legendFormat": "{{dependency}} {{kind}}",
+     "refId": "A"
+    },
+    {
+     "expr": "slaforge_breaker_open",
+     "legendFormat": "breaker open {{model}}",
+     "refId": "B"
+    },
+    {
+     "expr": "histogram_quantile(0.99, sum by (le) (rate(slaforge_event_loop_lag_seconds_bucket[1m])))",
+     "legendFormat": "loop lag p99 (s)",
+     "refId": "C"
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "type": "timeseries",
+   "title": "Settled spend (micro-USD / s) by tier",
+   "gridPos": {
+    "x": 0,
+    "y": 40,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "${DS}"
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "expr": "sum by (tier, model) (rate(slaforge_charged_micros_total[5m]))",
+     "legendFormat": "{{tier}} {{model}}",
+     "refId": "A"
+    }
+   ]
+  }
+ ],
+ "description": "Labels are bounded enums only (no tenant_id). Per-tenant analytics live in Postgres (request_events, request_analytics)."
+}

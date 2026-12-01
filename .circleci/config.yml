@@ -1,86 +1,80 @@
 version: 2.1
 
+# Shared CI runners: correctness + smoke sanity only. Relative latency regression
+# gating (benchmarks/regression_gate.py --mode strict) runs on controlled hardware,
+# because shared-runner noise exceeds the 5-10% thresholds.
+
+executors:
+  stack:
+    docker:
+      - image: cimg/python:3.12
+      - image: postgres:16
+        environment: {POSTGRES_USER: slaforge, POSTGRES_PASSWORD: slaforge, POSTGRES_DB: slaforge}
+      - image: redis:7-alpine
+    environment:
+      TEST_DATABASE_URL: postgresql+asyncpg://slaforge:slaforge@localhost:5432/slaforge_test
+      TEST_REDIS_URL: redis://localhost:6379/15
+
 jobs:
   test:
-    docker:
-      - image: cimg/python:3.11
-      - image: postgres:16
-        environment:
-          POSTGRES_USER: slaforge
-          POSTGRES_PASSWORD: slaforge
-          POSTGRES_DB: slaforge
-      - image: redis:7-alpine
-
+    executor: stack
     steps:
       - checkout
+      - run: pip install -r requirements.txt
       - run:
-          name: Install dependencies
-          command: pip install -r requirements.txt
-
-      - run:
-          name: Wait for services
-          command: sleep 5
-
-      - run:
-          name: Run migrations
-          command: alembic upgrade head
-          environment:
-            DATABASE_URL: postgresql://slaforge:slaforge@localhost:5432/slaforge
-            REDIS_URL: redis://localhost:6379
-            SECRET_KEY: test-secret
-            USE_MOCK_MODELS: "true"
-
-      - run:
-          name: Run tests
-          command: pytest tests/ -v --tb=short
-          environment:
-            DATABASE_URL: postgresql://slaforge:slaforge@localhost:5432/slaforge
-            REDIS_URL: redis://localhost:6379
-            SECRET_KEY: test-secret
-            USE_MOCK_MODELS: "true"
-
-  benchmark:
-    docker:
-      - image: cimg/python:3.11
-      - image: postgres:16
-        environment:
-          POSTGRES_USER: slaforge
-          POSTGRES_PASSWORD: slaforge
-          POSTGRES_DB: slaforge
-      - image: redis:7-alpine
-
-    steps:
-      - checkout
-      - run:
-          name: Install dependencies
-          command: pip install -r requirements.txt
-      - run:
-          name: Start server
-          command: uvicorn app.main:app --port 8000 &
-          background: true
-      - run:
-          name: Wait for server
-          command: sleep 5
-      - run:
-          name: Run load test (CI gate — p95 must be < 500ms)
+          name: Wait for Postgres/Redis
           command: |
-            locust -f load_tests/locustfile.py --host=http://localhost:8000 \
-              --users 20 --spawn-rate 5 --run-time 30s --headless \
-              --csv=results/ci_benchmark
-            # Fail CI if p95 > 500ms
-            python3 -c "
-            import csv
-            with open('results/ci_benchmark_stats.csv') as f:
-              rows = list(csv.DictReader(f))
-              p95 = float(rows[0].get('95%', 0))
-              print(f'p95 latency: {p95}ms')
-              assert p95 < 500, f'p95 {p95}ms exceeds 500ms gate'
-            "
+            for i in $(seq 1 30); do pg_isready -h localhost -U slaforge && break; sleep 1; done || \
+              python -c "import time,socket;[time.sleep(1) for _ in range(5)]"
+      - run:
+          name: Create test DB
+          command: |
+            python - <<'EOF'
+            import sqlalchemy as sa
+            e = sa.create_engine("postgresql+psycopg2://slaforge:slaforge@localhost:5432/slaforge",
+                                 isolation_level="AUTOCOMMIT")
+            with e.connect() as c:
+                if not c.execute(sa.text("SELECT 1 FROM pg_database WHERE datname='slaforge_test'")).scalar():
+                    c.execute(sa.text("CREATE DATABASE slaforge_test"))
+            EOF
+      - run:
+          name: Test suite (real Postgres + Redis; no mocks for atomicity/durability)
+          command: |
+            mkdir -p test-results
+            pytest tests -v --timeout 300 --junitxml=test-results/junit.xml
+      - store_test_results: {path: test-results}
+
+  smoke-benchmark:
+    executor: stack
+    steps:
+      - checkout
+      - run: pip install -r requirements.txt
+      - run: sleep 5
+      - run:
+          name: 20 s open-loop smoke run with full reconciliation
+          command: |
+            python benchmarks/run_bench.py --target v2 --label ci_smoke --rate realtime=10 \
+              --rate standard=30 --rate batch=10 --duration 20 --workers 2 --out-root results/ci
+      - run:
+          name: Fail on invalid run / reconciliation mismatch / any 5xx
+          command: |
+            python - <<'EOF'
+            import json, glob, sys
+            d = sorted(glob.glob("results/ci/*"))[-1]
+            m = json.load(open(f"{d}/manifest.json")); r = json.load(open(f"{d}/reconciliation.json"))
+            s = json.load(open(f"{d}/load_summary.json"))["summary"]["ALL"]
+            bad = []
+            if not m["valid"]: bad.append(f"invalid run: {m['invalid_reasons']}")
+            if not r["all_ok"]: bad.append(f"reconciliation: {r['checks']}")
+            if s["server_errors_5xx"]: bad.append(f"5xx: {s['errors']}")
+            if s["offered"] < 500: bad.append("too few samples")
+            print("\n".join(bad) or "smoke ok"); sys.exit(1 if bad else 0)
+            EOF
+      - store_artifacts: {path: results/ci}
 
 workflows:
-  build-test-benchmark:
+  ci:
     jobs:
       - test
-      - benchmark:
-          requires:
-            - test
+      - smoke-benchmark:
+          requires: [test]

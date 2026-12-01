@@ -1,5 +1,5 @@
-version: "3.9"
-
+# Single-node development stack. NOT highly available: one Postgres, one Redis,
+# no replicas, no failover. See docs/CONSISTENCY_MODEL.md for RPO/RTO.
 services:
   postgres:
     image: postgres:16
@@ -7,43 +7,79 @@ services:
       POSTGRES_USER: slaforge
       POSTGRES_PASSWORD: slaforge
       POSTGRES_DB: slaforge
-    ports:
-      - "5432:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
+    command: ["postgres", "-c", "max_connections=100"]
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U slaforge"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
+    # AOF every second: a Redis crash can lose up to ~1 s of stream entries that were
+    # already published from the outbox. Those rows are NOT re-published automatically
+    # (outbox marks them published); see docs/CONSISTENCY_MODEL.md -> analytics RPO.
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    ports: ["6379:6379"]
+    volumes: [redisdata:/data]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
-      retries: 5
+      retries: 10
+
+  migrate:
+    build: .
+    command: ["alembic", "upgrade", "head"]
+    env_file: .env
+    environment:
+      ALEMBIC_DATABASE_URL: postgresql+psycopg2://slaforge:slaforge@postgres:5432/slaforge
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  api:
+    build: .
+    command: ["gunicorn", "-c", "gunicorn.conf.py", "app.main:app"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://slaforge:slaforge@postgres:5432/slaforge
+      REDIS_URL: redis://redis:6379/0
+    ports: ["8000:8000"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health/ready')"]
+      interval: 10s
+
+  persistence:
+    build: .
+    command: ["python", "-m", "app.persistence"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://slaforge:slaforge@postgres:5432/slaforge
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
 
   prometheus:
     image: prom/prometheus:v2.51.0
-    ports:
-      - "9090:9090"
-    volumes:
-      - ./infra/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports: ["9090:9090"]
+    volumes: [./infra/prometheus.yml:/etc/prometheus/prometheus.yml]
 
   grafana:
     image: grafana/grafana:10.4.0
-    ports:
-      - "3000:3000"
+    ports: ["3000:3000"]
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
     volumes:
       - grafana_data:/var/lib/grafana
       - ./infra/grafana/dashboards:/etc/grafana/provisioning/dashboards
 
 volumes:
   pgdata:
+  redisdata:
   grafana_data:

@@ -15,7 +15,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, Header
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import DBAPIError, OperationalError
+from sqlalchemy.exc import DBAPIError, OperationalError, SQLAlchemyError
 
 from app import db as dbm
 from app import runtime as rtm
@@ -38,7 +38,8 @@ from app.workers.backends import BackendError
 router = APIRouter(tags=["inference"])
 logger = logging.getLogger("slaforge.inference")
 _IDEM_RE = re.compile(r"^[A-Za-z0-9_\-:.]{1,128}$")
-_DB_ERRORS = (OperationalError, DBAPIError, OSError, asyncio.TimeoutError, ConnectionError)
+# SQLAlchemyError covers pool-acquisition TimeoutError (a 500 in experiment A before this fix)
+_DB_ERRORS = (OperationalError, DBAPIError, SQLAlchemyError, OSError, asyncio.TimeoutError, ConnectionError)
 
 
 # Terminal writes run in DETACHED tasks. Starlette/anyio cancel scopes are level-triggered:

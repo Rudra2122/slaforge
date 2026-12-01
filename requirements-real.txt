@@ -1,0 +1,6 @@
+# BACKEND_MODE=real only. Not installed in CI. Not exercised by the V2 test suite.
+# V1 pinned airllm + a 70B model, which cannot meet a 200 ms realtime target on a MacBook Air.
+# Start with two small models that actually fit (defaults: Qwen2.5-0.5B / 1.5B Instruct).
+torch>=2.3
+transformers>=4.44
+accelerate>=0.33

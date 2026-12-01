@@ -199,3 +199,19 @@ async def test_readiness_reports_dependency_failure(client, monkeypatch):
     r = await client.get("/health/ready")
     assert r.status_code == 503 and r.json()["checks"]["redis"].startswith("fail")
     assert (await client.get("/health/live")).status_code == 200
+
+
+async def test_db_pool_exhaustion_is_503_not_500(client, make_tenant, monkeypatch):
+    """Experiment A (300 rps) produced one HTTP 500: sqlalchemy.exc.TimeoutError from pool
+    acquisition was not in the handled error set. Regression test."""
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from tests.conftest import TEST_DB
+    _, key = await make_tenant()
+    await infer(client, key)  # warm auth cache
+    tiny = create_async_engine(TEST_DB, pool_size=1, max_overflow=0, pool_timeout=0.05)
+    hog = await tiny.connect()  # exhaust the pool
+    monkeypatch.setattr(dbm, "SessionLocal", async_sessionmaker(tiny, expire_on_commit=False))
+    r = await infer(client, key)
+    assert r.status_code == 503 and r.json()["detail"]["error"] == "ledger_unavailable"
+    await hog.close()
+    await tiny.dispose()
