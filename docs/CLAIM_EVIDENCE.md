@@ -21,8 +21,10 @@ Rule: if a claim isn't in the right-hand column with an artifact, it doesn't go 
 | Every V2 benchmark run reconciles client successes = Postgres = Prometheus (aggregated across 4 workers) = ledger = stream-delivered analytics | `results/experiments/*/reconciliation.json` |
 | Profile-driven optimisation: stage telemetry + py-spy → single-round-trip transactions, no pre-ping, pure-ASGI middleware; V2 p99 at 100 rps 86.8 → 35.2 ms and sustainable load ~150 → ~200 rps | `results/experiments_pre_opt`, `_opt1`, `experiments`; `docs/BENCHMARK_RESULTS.md` |
 | The durability has a measured cost: on the same 2-vCPU box V1 sustains ~300 rps and V2 ~200 rps | `docs/BENCHMARK_RESULTS.md` (experiment A) |
-| 129 tests against real Postgres + Redis; the tests found 6 bugs in my own V2 code (deadlock, DRR starvation, cancellation leak, …) | `docs/ENGINEERING_EVOLUTION.md` |
-| Noisy-neighbour isolation and routing results | experiments B and C in `docs/BENCHMARK_RESULTS.md` (simulated backend; mechanism, not real-model performance) |
+| 130 tests against real Postgres + Redis; tests and experiments found 7 bugs in my own V2 code (deadlock, DRR starvation, cancellation leak, cold-start trap, …) | `docs/ENGINEERING_EVOLUTION.md` |
+| Under a 140 rps batch flood, layered admission + a tiered scheduler raised a 15 rps realtime tenant's deadline-meeting goodput from 0.4 to 15 rps (p99 67 ms, 0 errors), at a measured cost in batch throughput | experiment B (simulated backend) |
+| Ran a routing ablation; my adaptive router showed no advantage over a static policy, so I made the simpler policy the default and kept adaptive routing for failover | experiment C |
+| Under overload V1 returned HTTP 500s; V2 returned none and its ledger still reconciled | experiment D |
 
 ## Not claimable yet
 Real-model latency/tokens, model quality, power/energy per request, thermal behaviour, soak stability, HA.

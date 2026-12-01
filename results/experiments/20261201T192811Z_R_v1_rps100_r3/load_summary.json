@@ -1,0 +1,116 @@
+{
+  "summary": {
+    "ALL": {
+      "offered": 3002,
+      "offered_rps": 100.06666666666666,
+      "success": 3002,
+      "success_rps": 100.06666666666666,
+      "sla_compliant_goodput_rps": 100.06666666666666,
+      "success_rate": 1.0,
+      "admission_rejections": 0,
+      "server_errors_5xx": 0,
+      "connection_errors": 0,
+      "p50_ms": 5.424770449013572,
+      "p95_ms": 10.354019054865924,
+      "p99_ms": 15.746387677094907,
+      "p999_ms": 65.96658225651701,
+      "p95_ms_from_send": 9.322034000388154,
+      "p99_ms_from_send": 15.276990780166592,
+      "dispatch_lag_p99_ms": 2.1549202922773225,
+      "dispatch_lag_max_ms": 13.928629250896648,
+      "server_e2e_p95_ms": 5.0,
+      "models": {
+        "small": 3002
+      },
+      "errors": {}
+    },
+    "batch": {
+      "offered": 893,
+      "offered_rps": 29.766666666666666,
+      "success": 893,
+      "success_rps": 29.766666666666666,
+      "sla_compliant_goodput_rps": 29.766666666666666,
+      "success_rate": 1.0,
+      "admission_rejections": 0,
+      "server_errors_5xx": 0,
+      "connection_errors": 0,
+      "p50_ms": 5.4105337360006445,
+      "p95_ms": 9.933232732368502,
+      "p99_ms": 14.218282243300862,
+      "p999_ms": 55.77169318075028,
+      "p95_ms_from_send": 9.122918199864216,
+      "p99_ms_from_send": 13.394610680443298,
+      "dispatch_lag_p99_ms": 2.1651483516187406,
+      "dispatch_lag_max_ms": 3.3422110451795106,
+      "server_e2e_p95_ms": 5.0,
+      "models": {
+        "small": 893
+      },
+      "errors": {}
+    },
+    "realtime": {
+      "offered": 632,
+      "offered_rps": 21.066666666666666,
+      "success": 632,
+      "success_rps": 21.066666666666666,
+      "sla_compliant_goodput_rps": 21.066666666666666,
+      "success_rate": 1.0,
+      "admission_rejections": 0,
+      "server_errors_5xx": 0,
+      "connection_errors": 0,
+      "p50_ms": 5.477232231951401,
+      "p95_ms": 10.335284866013069,
+      "p99_ms": 16.143568669735636,
+      "p999_ms": 72.03851481320355,
+      "p95_ms_from_send": 9.514955199847462,
+      "p99_ms_from_send": 15.317554009488955,
+      "dispatch_lag_p99_ms": 2.147836294175531,
+      "dispatch_lag_max_ms": 3.6230936930861657,
+      "server_e2e_p95_ms": 5.0,
+      "models": {
+        "small": 632
+      },
+      "errors": {}
+    },
+    "standard": {
+      "offered": 1477,
+      "offered_rps": 49.233333333333334,
+      "success": 1477,
+      "success_rps": 49.233333333333334,
+      "sla_compliant_goodput_rps": 49.233333333333334,
+      "success_rate": 1.0,
+      "admission_rejections": 0,
+      "server_errors_5xx": 0,
+      "connection_errors": 0,
+      "p50_ms": 5.408737727269575,
+      "p95_ms": 10.453612650007573,
+      "p99_ms": 17.02454337040763,
+      "p999_ms": 62.1165449747739,
+      "p95_ms_from_send": 9.481124000376441,
+      "p99_ms_from_send": 16.071559719821384,
+      "dispatch_lag_p99_ms": 2.143217620655804,
+      "dispatch_lag_max_ms": 13.928629250896648,
+      "server_e2e_p95_ms": 5.0,
+      "models": {
+        "small": 1477
+      },
+      "errors": {}
+    }
+  },
+  "generator": {
+    "generator_cpu_s": 3.2305289999999998,
+    "planned": 3002,
+    "duration_s": 30.0,
+    "generator_cpu_util": 0.1076843,
+    "valid": true,
+    "invalid_reason": ""
+  },
+  "rates": {
+    "realtime": 20.0,
+    "standard": 50.0,
+    "batch": 30.0
+  },
+  "seed": 3,
+  "duration_s": 30.0,
+  "arrival": "poisson"
+}

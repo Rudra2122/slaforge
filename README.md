@@ -28,6 +28,7 @@ V1 is preserved at tag `v1-baseline`. V0 (synchronous writes) isn't in any histo
 client ─► auth (digest-keyed versioned cache, 0 DB queries on hit)
        ─► validation (tenant max_tokens, context = input + max_output ≤ limit, no silent truncation)
        ─► feasibility router  T̂ = queue + p95_exec(model, in/out bucket) × margin ≤ remaining deadline
+                              (default small_first; large only as deadline/health fallback — see experiment C)
        ─► Redis Lua admission  (rate bucket + token bucket + tenant & global concurrency lease, all-or-nothing)
        ─► Postgres reserve     (1 round trip: request_events + conditional period UPDATE + reservation)
        ─► per-model scheduler  (reserved realtime slots, strict realtime priority, DRR standard:batch = 3:1,
@@ -61,7 +62,20 @@ Same machine, same open-loop Poisson workload (tier mix 20/50/30), 30 s per poin
 
 Every V2 run cross-checks client successes = Postgres `COMPLETED` = Prometheus (aggregated across 4 workers) = ledger rows = analytics rows delivered through the stream. They matched in every run, including overloaded ones.
 
-<!-- experiments B/C (noisy neighbour, routing ablation) are summarised in docs/BENCHMARK_RESULTS.md -->
+**Noisy neighbour** (simulated backend; realtime 15 rps steady, batch flooding at 140 rps, model slots are the bottleneck):
+
+| protection | realtime goodput (of 15 rps) | realtime p99 | realtime errors | batch served |
+|---|---|---|---|---|
+| none (one FIFO queue) | 0.4 rps | — (invalid run) | 411 | 135.7 rps |
+| + batch rate limit | 14.0 rps | 385 ms | 35 | 92.1 rps |
+| + batch concurrency limit | 15.0 rps | 109 ms | 0 | 41.5 rps |
+| + tiered scheduler (reserved slot, priority, DRR) | 15.0 rps | **67 ms** | 0 | 37.8 rps |
+
+Isolation isn't free: batch throughput drops, because a reserved slot sits idle whenever realtime doesn't need it.
+
+**Routing ablation: my adaptive router didn't beat the simple policy.** With the large model as the bottleneck, `always_small` delivered 59.8 rps of standard goodput at p99 96 ms with 0 errors. "Prefer the large model when feasible" ran right up against the 2 s deadline (p99 1.94 s, 114 errors). The large model's quality advantage is *assumed*, not measured (simulated backend), so I changed the default to `small_first`. The router's remaining job is failover (breaker open) and deadline fallback. The ablation also exposed a cold-start trap that rejected 100% of realtime requests for a model with no samples yet (fixed, regression-tested).
+
+**Overload (500 rps offered):** V1 returned 84 HTTP 500s; V2 returned 0, shed load with 504s, and its ledger still reconciled exactly.
 
 ## Bugs my tests caught in my own V2 code
 1. **Deadlock.** `reserve()` locked the billing period and *then* inserted the request row; duplicate idempotency keys deadlocked against `complete()`. Fixed with one global lock order.
@@ -70,6 +84,7 @@ Every V2 run cross-checks client successes = Postgres `COMPLETED` = Prometheus (
 4. **Redis pool** raised `MaxConnectionsError` under bursts instead of waiting.
 5. **One HTTP 500 in a benchmark** turned out to be `sqlalchemy.exc.TimeoutError` missing from my handled-errors set.
 6. **Too many round trips.** Above.
+7. **Cold-start trap** in the router/scheduler interaction (above).
 
 Details and the full limitation → fix → evidence table: [ENGINEERING_EVOLUTION](docs/ENGINEERING_EVOLUTION.md). Failure scenarios and their tests: [FAILURE_VALIDATION](docs/FAILURE_VALIDATION.md).
 
@@ -87,7 +102,7 @@ curl -X POST localhost:8000/v2/inference -H "X-API-Key: <key shown once>" -H 'Id
      -H 'content-type: application/json' -d '{"prompt":"hello","max_tokens":32}'
 ```
 
-Tests (needs PG + Redis and a `slaforge_test` database): `make test` → 129 tests, no mocks for Redis atomicity or Postgres transactions.
+Tests (needs PG + Redis and a `slaforge_test` database): `make test` → 130 tests, no mocks for Redis atomicity or Postgres transactions.
 
 Benchmarks: `make bench-smoke`, or `benchmarks/experiments.sh A|R|B|C|D`. Each run writes an immutable `results/<run_id>/` with a manifest (commit, hardware fingerprint, deps, config, checksums). Compare runs with `make gate BASE=… CAND=…`.
 

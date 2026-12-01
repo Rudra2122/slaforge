@@ -1,0 +1,132 @@
+{
+  "summary": {
+    "ALL": {
+      "offered": 8981,
+      "offered_rps": 299.3666666666667,
+      "success": 8328,
+      "success_rps": 277.6,
+      "sla_compliant_goodput_rps": 99.46666666666667,
+      "success_rate": 0.9272909475559514,
+      "admission_rejections": 504,
+      "server_errors_5xx": 149,
+      "connection_errors": 0,
+      "p50_ms": 41883.56451118368,
+      "p95_ms": 69928.38044168476,
+      "p99_ms": 79500.50337733213,
+      "p999_ms": 86152.99418601875,
+      "p95_ms_from_send": 54006.4746284999,
+      "p99_ms_from_send": 76433.43956808011,
+      "dispatch_lag_p99_ms": 50626.99971015022,
+      "dispatch_lag_max_ms": 50844.332400324005,
+      "server_e2e_p95_ms": 365.5264499999995,
+      "models": {
+        "large": 4237,
+        "small": 4091
+      },
+      "errors": {
+        "504:deadline_expired_in_queue": 135,
+        "429:limit_global_concurrency": 504,
+        "503:ledger_unavailable": 14
+      }
+    },
+    "batch": {
+      "offered": 2703,
+      "offered_rps": 90.1,
+      "success": 2540,
+      "success_rps": 84.66666666666667,
+      "sla_compliant_goodput_rps": 84.66666666666667,
+      "success_rate": 0.9396966333703293,
+      "admission_rejections": 159,
+      "server_errors_5xx": 4,
+      "connection_errors": 0,
+      "p50_ms": 41795.26858305913,
+      "p95_ms": 70872.96625145953,
+      "p99_ms": 79615.0014588953,
+      "p999_ms": 85235.35402371989,
+      "p95_ms_from_send": 54503.574151849985,
+      "p99_ms_from_send": 77401.42945981002,
+      "dispatch_lag_p99_ms": 50608.097727806744,
+      "dispatch_lag_max_ms": 50844.332400324005,
+      "server_e2e_p95_ms": 354.34129999999965,
+      "models": {
+        "small": 2540
+      },
+      "errors": {
+        "429:limit_global_concurrency": 159,
+        "503:ledger_unavailable": 4
+      }
+    },
+    "realtime": {
+      "offered": 1788,
+      "offered_rps": 59.6,
+      "success": 1551,
+      "success_rps": 51.7,
+      "sla_compliant_goodput_rps": 1.8333333333333333,
+      "success_rate": 0.8674496644295302,
+      "admission_rejections": 101,
+      "server_errors_5xx": 136,
+      "connection_errors": 0,
+      "p50_ms": 43897.72603380723,
+      "p95_ms": 70527.68646863569,
+      "p99_ms": 80252.44815476616,
+      "p999_ms": 85366.35894237873,
+      "p95_ms_from_send": 56663.75142600009,
+      "p99_ms_from_send": 77889.51881749972,
+      "dispatch_lag_p99_ms": 50696.501737702,
+      "dispatch_lag_max_ms": 50837.751947720695,
+      "server_e2e_p95_ms": 167.163,
+      "models": {
+        "small": 1551
+      },
+      "errors": {
+        "504:deadline_expired_in_queue": 133,
+        "429:limit_global_concurrency": 101,
+        "503:ledger_unavailable": 3
+      }
+    },
+    "standard": {
+      "offered": 4490,
+      "offered_rps": 149.66666666666666,
+      "success": 4237,
+      "success_rps": 141.23333333333332,
+      "sla_compliant_goodput_rps": 12.966666666666667,
+      "success_rate": 0.9436525612472161,
+      "admission_rejections": 244,
+      "server_errors_5xx": 9,
+      "connection_errors": 0,
+      "p50_ms": 41330.6061216971,
+      "p95_ms": 69441.66582265683,
+      "p99_ms": 78898.20755920415,
+      "p999_ms": 85860.96706912719,
+      "p95_ms_from_send": 52729.95201780011,
+      "p99_ms_from_send": 74743.01758780002,
+      "dispatch_lag_p99_ms": 50629.35361901389,
+      "dispatch_lag_max_ms": 50844.169754395625,
+      "server_e2e_p95_ms": 446.49759999999986,
+      "models": {
+        "large": 4237
+      },
+      "errors": {
+        "429:limit_global_concurrency": 244,
+        "504:deadline_expired_in_queue": 2,
+        "503:ledger_unavailable": 7
+      }
+    }
+  },
+  "generator": {
+    "generator_cpu_s": 79.133821,
+    "planned": 8981,
+    "duration_s": 30.0,
+    "generator_cpu_util": 2.6377940333333334,
+    "valid": false,
+    "invalid_reason": "generator dispatch lag p99 50627.0 ms >= 50 ms"
+  },
+  "rates": {
+    "realtime": 60.0,
+    "standard": 150.0,
+    "batch": 90.0
+  },
+  "seed": 1,
+  "duration_s": 30.0,
+  "arrival": "poisson"
+}

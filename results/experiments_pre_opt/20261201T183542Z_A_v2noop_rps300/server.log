@@ -1,0 +1,189 @@
+[2026-12-01 12:35:42 -0600] [16637] [INFO] Starting gunicorn 27.0.1
+[2026-12-01 12:35:42 -0600] [16637] [INFO] Listening at: http://127.0.0.1:8100 (16637)
+[2026-12-01 12:35:42 -0600] [16637] [INFO] Using worker: uvicorn.workers.UvicornWorker
+[2026-12-01 12:35:42 -0600] [16639] [INFO] Booting worker with pid: 16639
+[2026-12-01 12:35:43 -0600] [16640] [INFO] Booting worker with pid: 16640
+[2026-12-01 12:35:43 -0600] [16641] [INFO] Booting worker with pid: 16641
+[2026-12-01 12:35:43 -0600] [16642] [INFO] Booting worker with pid: 16642
+[2026-12-01 12:35:43 -0600] [16637] [INFO] Control socket listening at /root/.gunicorn/gunicorn.ctl
+[2026-12-01 12:35:44 -0600] [16639] [INFO] Started server process [16639]
+[2026-12-01 12:35:44 -0600] [16639] [INFO] Waiting for application startup.
+[2026-12-01 12:35:44 -0600] [16640] [INFO] Started server process [16640]
+[2026-12-01 12:35:44 -0600] [16640] [INFO] Waiting for application startup.
+[2026-12-01 12:35:44 -0600] [16639] [INFO] Application startup complete.
+[2026-12-01 12:35:44 -0600] [16640] [INFO] Application startup complete.
+[2026-12-01 12:35:44 -0600] [16641] [INFO] Started server process [16641]
+[2026-12-01 12:35:44 -0600] [16641] [INFO] Waiting for application startup.
+[2026-12-01 12:35:44 -0600] [16641] [INFO] Application startup complete.
+[2026-12-01 12:35:44 -0600] [16642] [INFO] Started server process [16642]
+[2026-12-01 12:35:44 -0600] [16642] [INFO] Waiting for application startup.
+[2026-12-01 12:35:44 -0600] [16642] [INFO] Application startup complete.
+{"ts": 1796150248.7277806, "level": "ERROR", "logger": "slaforge", "msg": "unhandled", "path": "/v2/inference", "error": "TimeoutError: QueuePool limit of size 5 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+[2026-12-01 12:37:28 -0600] [16639] [ERROR] Exception in ASGI application
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/site-packages/uvicorn/protocols/http/httptools_impl.py", line 422, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.scope, self.receive, self.send
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/lib/python3.13/site-packages/uvicorn/middleware/proxy_headers.py", line 63, in __call__
+    return await self.app(scope, receive, send)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/fastapi/applications.py", line 1224, in __call__
+    await super().__call__(scope, receive, send)
+  File "/usr/local/lib/python3.13/site-packages/starlette/applications.py", line 96, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/usr/local/lib/python3.13/site-packages/starlette/middleware/errors.py", line 186, in __call__
+    raise exc
+  File "/usr/local/lib/python3.13/site-packages/starlette/middleware/errors.py", line 164, in __call__
+    await self.app(scope, receive, _send)
+  File "/usr/local/lib/python3.13/site-packages/fastapi/telemetry/_asgi.py", line 151, in __call__
+    await self.app(scope, receive, send)
+  File "/usr/local/lib/python3.13/site-packages/fastapi/_body_limit.py", line 80, in __call__
+    await self.app(scope, receive, send)
+  File "/usr/local/lib/python3.13/site-packages/starlette/middleware/base.py", line 197, in __call__
+    response = await self.dispatch_func(request, call_next)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/slaforge/app/main.py", line 108, in body_limit
+    return await call_next(request)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/starlette/middleware/base.py", line 173, in call_next
+    raise app_exc from app_exc.__cause__ or app_exc.__context__
+  File "/usr/local/lib/python3.13/site-packages/starlette/middleware/base.py", line 149, in coro
+    await self.app(scope, receive_or_disconnect, send_no_error)
+  File "/usr/local/lib/python3.13/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "/usr/local/lib/python3.13/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/usr/local/lib/python3.13/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/usr/local/lib/python3.13/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "/usr/local/lib/python3.13/site-packages/starlette/routing.py", line 676, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "/usr/local/lib/python3.13/site-packages/fastapi/routing.py", line 2929, in app
+    await route.handle(scope, receive, send)
+  File "/usr/local/lib/python3.13/site-packages/fastapi/routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "/usr/local/lib/python3.13/site-packages/fastapi/routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "/usr/local/lib/python3.13/site-packages/fastapi/routing.py", line 1945, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "/usr/local/lib/python3.13/site-packages/fastapi/routing.py", line 1373, in handle
+    await effective_context.app(scope, receive, send)
+  File "/usr/local/lib/python3.13/site-packages/fastapi/routing.py", line 175, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "/usr/local/lib/python3.13/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "/usr/local/lib/python3.13/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "/usr/local/lib/python3.13/site-packages/fastapi/routing.py", line 161, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/fastapi/routing.py", line 762, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "/usr/local/lib/python3.13/site-packages/fastapi/routing.py", line 381, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/slaforge/app/api/inference.py", line 193, in run_inference
+    return await _admitted_path(rt, tl, deadline, contract, principal, payload, idempotency_key,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                digest, request_id, model, dec, n_in)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/slaforge/app/api/inference.py", line 219, in _admitted_path
+    await _run_to_completion(_reserve, _cancelled_after_admit)
+  File "/home/claude/slaforge/app/api/inference.py", line 71, in _run_to_completion
+    return await asyncio.shield(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/slaforge/app/api/inference.py", line 208, in _reserve
+    return await ledger.reserve(s, request_id=request_id, tenant_id=principal.tenant_id,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+                                lease_seconds=(contract.deadline_ms / 1000) + settings.reservation_grace_s)
+                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/claude/slaforge/app/accounting/ledger.py", line 100, in reserve
+    await s.execute(text("""
+    ...<4 lines>...
+         "m": model, "rr": routing_reason, "dl": deadline_ms, "rcv": received_at, "adm": now})
+  File "/usr/local/lib/python3.13/site-packages/sqlalchemy/ext/asyncio/session.py", line 652, in execute
+    result = await greenlet_spawn(
+             ^^^^^^^^^^^^^^^^^^^^^
+    ...<6 lines>...
+    )
+    ^
+  File "/usr/local/lib/python3.13/site-packages/sqlalchemy/util/concurrency.py", line 214, in greenlet_spawn
+    result = context.throw(*sys.exc_info())
+  File "/usr/local/lib/python3.13/site-packages/sqlalchemy/orm/session.py", line 2555, in execute
+    return self._execute_internal(
+           ~~~~~~~~~~~~~~~~~~~~~~^
+        statement,
+        ^^^^^^^^^^
+    ...<4 lines>...
+        _add_event=_add_event,
+        ^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/lib/python3.13/site-packages/sqlalchemy/orm/session.py", line 2432, in _execute_internal
+    conn = self._connection_for_bind(bind)
+  File "/usr/local/lib/python3.13/site-packages/sqlalchemy/orm/session.py", line 2255, in _connection_for_bind
+    return trans._connection_for_bind(engine, execution_options)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<sqlalchemy generated _go() wrapper for sqlalchemy.orm.session.SessionTransaction._connection_for_bind>", line 2, in _connection_for_bind
+    return target(fn, self, bind, execution_options)
+  File "/usr/local/lib/python3.13/site-packages/sqlalchemy/orm/state_changes.py", line 137, in _go
+    ret_value = fn(self, *arg, **kw)
+  File "/usr/local/lib/python3.13/site-packages/sqlalchemy/orm/session.py", line 1282, in _connection_for_bind
+    conn = bind.connect()
+  File "/usr/local/lib/python3.13/site-packages/sqlalchemy/engine/base.py", line 3279, in connect
+    return self._connection_cls(self)
+           ~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/sqlalchemy/engine/base.py", line 154, in __init__
+    self._dbapi_connection = engine.raw_connection()
+                             ~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/site-packages/sqlalchemy/engine/base.py", line 3303, in raw_connection
+    return self.pool.connect()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.13/site-packages/sqlalchemy/pool/base.py", line 460, in connect
+    return _ConnectionFairy._checkout(self)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/sqlalchemy/pool/base.py", line 1355, in _checkout
+    fairy = _ConnectionRecord.checkout(pool)
+  File "/usr/local/lib/python3.13/site-packages/sqlalchemy/pool/base.py", line 728, in checkout
+    rec = pool._do_get()
+  File "/usr/local/lib/python3.13/site-packages/sqlalchemy/pool/impl.py", line 165, in _do_get
+    raise exc.TimeoutError(
+    ...<4 lines>...
+    )
+sqlalchemy.exc.TimeoutError: QueuePool limit of size 5 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)
+[2026-12-01 12:37:46 -0600] [16637] [INFO] Handling signal: term
+[2026-12-01 12:37:46 -0600] [16640] [INFO] Shutting down
+[2026-12-01 12:37:46 -0600] [16640] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-01 12:37:46 -0600] [16641] [INFO] Shutting down
+[2026-12-01 12:37:46 -0600] [16641] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-01 12:37:46 -0600] [16642] [INFO] Shutting down
+[2026-12-01 12:37:46 -0600] [16642] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-01 12:37:46 -0600] [16639] [INFO] Shutting down
+[2026-12-01 12:37:46 -0600] [16639] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-01 12:37:46 -0600] [16640] [INFO] Waiting for application shutdown.
+[2026-12-01 12:37:46 -0600] [16641] [INFO] Waiting for application shutdown.
+[2026-12-01 12:37:46 -0600] [16642] [INFO] Waiting for application shutdown.
+[2026-12-01 12:37:46 -0600] [16640] [INFO] Application shutdown complete.
+[2026-12-01 12:37:46 -0600] [16640] [INFO] Finished server process [16640]
+[2026-12-01 12:37:46 -0600] [16641] [INFO] Application shutdown complete.
+[2026-12-01 12:37:46 -0600] [16641] [INFO] Finished server process [16641]
+[2026-12-01 12:37:46 -0600] [16642] [INFO] Application shutdown complete.
+[2026-12-01 12:37:46 -0600] [16642] [INFO] Finished server process [16642]
+[2026-12-01 12:37:46 -0600] [16639] [INFO] Waiting for application shutdown.
+[2026-12-01 12:37:46 -0600] [16639] [INFO] Application shutdown complete.
+[2026-12-01 12:37:46 -0600] [16639] [INFO] Finished server process [16639]
+[2026-12-01 12:37:46 -0600] [16637] [INFO] Worker (pid:16639) was sent SIGTERM!
+[2026-12-01 12:37:46 -0600] [16637] [INFO] Worker (pid:16640) was sent SIGTERM!
+[2026-12-01 12:37:46 -0600] [16637] [INFO] Worker (pid:16641) was sent SIGTERM!
+[2026-12-01 12:37:46 -0600] [16637] [INFO] Worker (pid:16642) was sent SIGTERM!
+[2026-12-01 12:37:46 -0600] [16637] [INFO] Shutting down: Master

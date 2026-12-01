@@ -1,0 +1,39 @@
+{
+  "ALL": {
+    "offered": 8981,
+    "offered_rps": 299.3666666666667,
+    "success": 8328,
+    "success_rps": 277.6,
+    "sla_compliant_goodput_rps": 99.46666666666667,
+    "success_rate": 0.9272909475559514,
+    "admission_rejections": 504,
+    "server_errors_5xx": 149,
+    "connection_errors": 0,
+    "p50_ms": 41883.56451118368,
+    "p95_ms": 69928.38044168476,
+    "p99_ms": 79500.50337733213,
+    "p999_ms": 86152.99418601875,
+    "p95_ms_from_send": 54006.4746284999,
+    "p99_ms_from_send": 76433.43956808011,
+    "dispatch_lag_p99_ms": 50626.99971015022,
+    "dispatch_lag_max_ms": 50844.332400324005,
+    "server_e2e_p95_ms": 365.5264499999995,
+    "models": {
+      "large": 4237,
+      "small": 4091
+    },
+    "errors": {
+      "504:deadline_expired_in_queue": 135,
+      "429:limit_global_concurrency": 504,
+      "503:ledger_unavailable": 14
+    }
+  },
+  "generator": {
+    "generator_cpu_s": 79.133821,
+    "planned": 8981,
+    "duration_s": 30.0,
+    "generator_cpu_util": 2.6377940333333334,
+    "valid": false,
+    "invalid_reason": "generator dispatch lag p99 50627.0 ms >= 50 ms"
+  }
+}

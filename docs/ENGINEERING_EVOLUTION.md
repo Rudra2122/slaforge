@@ -12,8 +12,8 @@ Rule I hold myself to: nothing moves to ✅ without a test or a result artifact 
 | 5 | Rate limiter commented out | Enabled, fail-closed | `test_rate_limit_enforced_end_to_end`, `test_redis_outage_fails_closed` | ✅ |
 | 6 | "Token bucket" was a sliding-window log counting rejections | One Lua script: refill, rate + token-workload + concurrency, all-or-nothing, Redis TIME | 12 tests in `test_atomic_admission.py` incl. 1000 racing calls from 4 clients | ✅ |
 | 7 | No queue (router read empty Redis lists) | Per-model bounded scheduler: reserved realtime slots, strict priority, DRR | `test_scheduler.py` (11), experiment B | ✅ |
-| 8 | Tenant starvation | Rate + tokens + per-tenant + global concurrency + reserved slots + DRR | experiment B | ✅ see results |
-| 9 | Escalated to the slower model; "forced_large_no_good_option" | Feasibility router; rejects when nothing fits | `test_router_*`, experiment C | ✅ mechanism; ❌ quality |
+| 8 | Tenant starvation | Rate + tokens + per-tenant + global concurrency + reserved slots + DRR | experiment B: realtime goodput 0.4 → 15.0 of 15 rps under a 140 rps batch flood; p99 67 ms | ✅ (simulated backend) |
+| 9 | Escalated to the slower model; "forced_large_no_good_option" | Feasibility router; rejects when nothing fits. Experiment C: **no advantage over always_small** on measured metrics, so the default is now `small_first` (large = fallback) | `test_router_*`, experiment C | ✅ mechanism; ❌ quality |
 | 10 | p95 from last 100 untimestamped samples, sorted per request | Time-windowed, segmented, cached estimates; prediction-error histogram | `test_estimator_cold_start_window_and_cache` | 🟡 no hysteresis |
 | 11 | Hardcoded 5/15 ms latency | Backends never report latency; caller measures | `test_success_path_is_measured_charged_and_reconciled` | ✅ |
 | 12 | SLA = mock latency vs p95 | SLI/SLO/deadline separated; breach table; offline SLO eval | `docs/SLA_CONTRACTS.md`, `test_every_tier_has_its_contract` | ✅ |
@@ -35,7 +35,7 @@ Rule I hold myself to: nothing moves to ✅ without a test or a result artifact 
 | 28 | 489 unexplained failures | Reproduced; 500s = PG `too many clients` | `results/v1_failure_repro/` | ✅ sandbox / 🟡 M3 |
 | 29 | Aggregate-only, closed-loop, 120 s, README≠CSV | Open loop, per-tier, CO-corrected, manifests, generated tables | `benchmarks/`, `results/experiments/` | ✅ / ❌ soak |
 | 30 | CI gate defaulted missing p95 to 0 | Strict gate | 11 gate tests | ✅ |
-| 31 | No tests (4 empty files) | 129 tests, real PG + Redis | `pytest tests` | ✅ |
+| 31 | No tests (4 empty files) | 130 tests, real PG + Redis | `pytest tests` | ✅ |
 | 32 | No power/thermal data | powermetrics collector + integrator | synthetic-fixture tests only | 🟡 not run on M3 |
 | 33 | No AI investigator | — | — | ❌ |
 
@@ -47,4 +47,6 @@ These are the most useful interview material, because each one is a "the first v
 3. **Redis pool exhaustion.** redis-py's default async pool raises `MaxConnectionsError` instantly instead of waiting. Switched to `BlockingConnectionPool`. Caught by the 1000-call admission race test.
 4. **Cancellation leak (1 in 25 runs).** Starlette's HTTP middleware runs handlers in an anyio cancel scope, and anyio cancellation is level-triggered. After a client disconnect every later `await` is cancelled again, so "catch CancelledError then write CANCELLED" silently didn't write. Requests stayed `ADMITTED` until the reconciler swept them. Fix: terminal writes run in tracked detached tasks, drained on shutdown. 0/40 after the fix, with cancellation at 10 lifecycle points.
 5. **Pool timeout → HTTP 500.** `sqlalchemy.exc.TimeoutError` wasn't in my handled set. Found as exactly one 500 in experiment A at 300 rps. Now 503, with a regression test.
-6. **Too many round trips.** Stage telemetry showed `reserve` + `complete` ≈ 11 ms of ~12 ms server time. Collapsed each into a single CTE statement. Before/after numbers are in BENCHMARK_RESULTS.md.
+6. **Too many round trips.** Stage telemetry showed `reserve` + `complete` ≈ 11 ms of ~12 ms server time. Collapsed each into a single CTE statement. Then CPU attribution (V2 API workers ≈ 4.6× V1's CPU) + py-spy pointed at pool pre-ping and `BaseHTTPMiddleware`. p99 @100 rps went 86.8 → 54.8 → 35.2 ms, and 200 rps went from collapsing to sustained.
+7. **Cold-start trap.** In the routing ablation, `always_large` rejected 100% of realtime requests: the conservative cold estimate (400 ms) equalled the deadline, so nothing ever ran, so the estimate never warmed. Cold estimates now drive routing only. Regression test: `test_cold_start_does_not_trap_a_model`.
+8. **My own experiment design was wrong once.** The first noisy-neighbour run offered 270 rps, saturated the 2-vCPU machine and starved the load generator, so it measured the box, not isolation. I redesigned it so model slots are the bottleneck; the bad run is kept in `results/experiments_confounded/`.

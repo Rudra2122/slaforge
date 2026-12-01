@@ -1,7 +1,7 @@
 # Failure validation tracker
 
 An item is ✅ only if a test **exists and was executed** against real Postgres 16 + Redis 7
-(`pytest tests` → 129 passed, repeated runs; race-sensitive tests repeated 15–40×).
+(`pytest tests` → 130 passed, repeated runs; race-sensitive tests repeated 15–40×).
 🟡 = partially covered (what's missing is stated). ❌ = not validated.
 
 ## Authentication and security
@@ -72,6 +72,7 @@ An item is ✅ only if a test **exists and was executed** against real Postgres 
 |---|---|---|
 | Measured (not hardcoded) latency | ✅ | `integration/...::test_success_path_is_measured_charged_and_reconciled` |
 | Feasible-preferred / fallback / no-feasible reject | ✅ | `unit/test_components.py::test_router_*` |
+| Cold-start estimate cannot permanently block a model | ✅ | `failure/test_failures.py::test_cold_start_does_not_trap_a_model` |
 | Breaker open → failover | ✅ | `failure/test_failures.py::test_breaker_opens_then_router_fails_over` |
 | Both backends down → controlled 503 | ✅ | `::test_both_backends_down_controlled_503` |
 | Hung backend → TIMED_OUT + stop signal | ✅ | `::test_hung_backend_times_out_and_stops` |

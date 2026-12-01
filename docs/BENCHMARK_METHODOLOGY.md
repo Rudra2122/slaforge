@@ -25,6 +25,7 @@ After load, the harness waits for the persistence worker to drain, then checks:
 client successes = Postgres `COMPLETED` = Prometheus `requests_terminal_total{outcome=COMPLETED}` (summed across 4 worker processes) = ledger rows; analytics rows = terminal rows; Prometheus received = client offered − connection errors; no non-terminal requests; ledger invariants. A mismatch marks the run invalid.
 
 ## Experiments (`benchmarks/experiments.sh`)
+V0/V1 targets need checkouts next to the repo: `git worktree add ../v1run v1-baseline` and `git worktree add ../v0run v0-reconstructed` (or set `V1_DIR` / `V0_DIR`). Results here were produced with `API_WORKERS=4` for every system.
 - **A** capacity sweep 100–500 rps, tier mix 20/50/30, 30 s, V0 (reconstructed) / V1 / V2-noop
 - **R** 5 repeats at 300 rps, different seeds → mean ± sd, CV
 - **B** noisy neighbour: realtime 20 rps constant, batch 250 rps, small model capacity; FIFO-no-protection → +rate limit → +concurrency limit → tiered scheduler

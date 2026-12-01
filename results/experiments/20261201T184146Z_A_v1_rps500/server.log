@@ -1,0 +1,20 @@
+[2026-12-01 12:41:47 -0600] [17240] [INFO] Starting gunicorn 27.0.1
+[2026-12-01 12:41:47 -0600] [17240] [INFO] Listening at: http://127.0.0.1:8100 (17240)
+[2026-12-01 12:41:47 -0600] [17240] [INFO] Using worker: uvicorn.workers.UvicornWorker
+[2026-12-01 12:41:47 -0600] [17241] [INFO] Booting worker with pid: 17241
+[2026-12-01 12:41:47 -0600] [17242] [INFO] Booting worker with pid: 17242
+[2026-12-01 12:41:47 -0600] [17243] [INFO] Booting worker with pid: 17243
+[2026-12-01 12:41:47 -0600] [17244] [INFO] Booting worker with pid: 17244
+[2026-12-01 12:41:47 -0600] [17240] [INFO] Control socket listening at /root/.gunicorn/gunicorn.ctl
+[2026-12-01 12:41:48 -0600] [17242] [INFO] Started server process [17242]
+[2026-12-01 12:41:48 -0600] [17242] [INFO] Waiting for application startup.
+[2026-12-01 12:41:48 -0600] [17242] [INFO] Application startup complete.
+[2026-12-01 12:41:48 -0600] [17241] [INFO] Started server process [17241]
+[2026-12-01 12:41:48 -0600] [17241] [INFO] Waiting for application startup.
+[2026-12-01 12:41:48 -0600] [17241] [INFO] Application startup complete.
+[2026-12-01 12:41:48 -0600] [17243] [INFO] Started server process [17243]
+[2026-12-01 12:41:48 -0600] [17243] [INFO] Waiting for application startup.
+[2026-12-01 12:41:48 -0600] [17243] [INFO] Application startup complete.
+[2026-12-01 12:41:48 -0600] [17244] [INFO] Started server process [17244]
+[2026-12-01 12:41:48 -0600] [17244] [INFO] Waiting for application startup.
+[2026-12-01 12:41:48 -0600] [17244] [INFO] Application startup complete.

@@ -1,0 +1,91 @@
+{
+  "summary": {
+    "ALL": {
+      "offered": 3187,
+      "offered_rps": 79.675,
+      "success": 3187,
+      "success_rps": 79.675,
+      "sla_compliant_goodput_rps": 79.675,
+      "success_rate": 1.0,
+      "admission_rejections": 0,
+      "server_errors_5xx": 0,
+      "connection_errors": 0,
+      "p50_ms": 43.90041456980853,
+      "p95_ms": 77.59639930269752,
+      "p99_ms": 93.03579169435058,
+      "p999_ms": 112.44303375166912,
+      "p95_ms_from_send": 76.89819730057934,
+      "p99_ms_from_send": 92.12388476033082,
+      "dispatch_lag_p99_ms": 2.203401706724932,
+      "dispatch_lag_max_ms": 5.691159148044633,
+      "server_e2e_p95_ms": 69.3652,
+      "models": {
+        "small": 3187
+      },
+      "errors": {}
+    },
+    "realtime": {
+      "offered": 797,
+      "offered_rps": 19.925,
+      "success": 797,
+      "success_rps": 19.925,
+      "sla_compliant_goodput_rps": 19.925,
+      "success_rate": 1.0,
+      "admission_rejections": 0,
+      "server_errors_5xx": 0,
+      "connection_errors": 0,
+      "p50_ms": 31.4792319293673,
+      "p95_ms": 50.44109906345539,
+      "p99_ms": 63.15618768417574,
+      "p999_ms": 76.34249635293217,
+      "p95_ms_from_send": 49.585436599591034,
+      "p99_ms_from_send": 61.50237268026085,
+      "dispatch_lag_p99_ms": 2.202217624454903,
+      "dispatch_lag_max_ms": 5.691159148044633,
+      "server_e2e_p95_ms": 43.55579999999999,
+      "models": {
+        "small": 797
+      },
+      "errors": {}
+    },
+    "standard": {
+      "offered": 2390,
+      "offered_rps": 59.75,
+      "success": 2390,
+      "success_rps": 59.75,
+      "sla_compliant_goodput_rps": 59.75,
+      "success_rate": 1.0,
+      "admission_rejections": 0,
+      "server_errors_5xx": 0,
+      "connection_errors": 0,
+      "p50_ms": 48.10120219252312,
+      "p95_ms": 80.81408470103884,
+      "p99_ms": 95.87706783514926,
+      "p999_ms": 113.12125875244877,
+      "p95_ms_from_send": 80.13269889988803,
+      "p99_ms_from_send": 94.89195249005208,
+      "dispatch_lag_p99_ms": 2.2037382501319733,
+      "dispatch_lag_max_ms": 5.315963854506833,
+      "server_e2e_p95_ms": 72.00094999999999,
+      "models": {
+        "small": 2390
+      },
+      "errors": {}
+    }
+  },
+  "generator": {
+    "generator_cpu_s": 4.170471,
+    "planned": 3187,
+    "duration_s": 40.0,
+    "generator_cpu_util": 0.104261775,
+    "valid": true,
+    "invalid_reason": ""
+  },
+  "rates": {
+    "realtime": 20.0,
+    "standard": 60.0
+  },
+  "seed": 1,
+  "duration_s": 40.0,
+  "arrival": "poisson"
+}

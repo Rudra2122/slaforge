@@ -1,0 +1,34 @@
+{
+  "ALL": {
+    "offered": 3019,
+    "offered_rps": 100.63333333333334,
+    "success": 3019,
+    "success_rps": 100.63333333333334,
+    "sla_compliant_goodput_rps": 100.63333333333333,
+    "success_rate": 1.0,
+    "admission_rejections": 0,
+    "server_errors_5xx": 0,
+    "connection_errors": 0,
+    "p50_ms": 9.259074313250792,
+    "p95_ms": 21.207066319611553,
+    "p99_ms": 44.90381140757026,
+    "p999_ms": 81.53931349416676,
+    "p95_ms_from_send": 20.232606300032785,
+    "p99_ms_from_send": 44.72752044028321,
+    "dispatch_lag_p99_ms": 2.1613325446102944,
+    "dispatch_lag_max_ms": 18.33807839273023,
+    "server_e2e_p95_ms": 8.131599999999999,
+    "models": {
+      "small": 3019
+    },
+    "errors": {}
+  },
+  "generator": {
+    "generator_cpu_s": 3.6695860000000002,
+    "planned": 3019,
+    "duration_s": 30.0,
+    "generator_cpu_util": 0.12231953333333334,
+    "valid": true,
+    "invalid_reason": ""
+  }
+}
