@@ -88,24 +88,55 @@ app = FastAPI(title="SLAForge", version="2.0.0", lifespan=lifespan,
               description="Multi-tenant inference gateway with deadline-aware admission and durable accounting")
 
 
-@app.middleware("http")
-async def body_limit(request: Request, call_next):
-    cl = request.headers.get("content-length")
-    if request.method in ("POST", "PUT", "PATCH"):
-        if cl is None and request.headers.get("transfer-encoding", "").lower() == "chunked":
-            body = b""
-            async for chunk in request.stream():
-                body += chunk
-                if len(body) > settings.max_body_bytes:
-                    return JSONResponse({"detail": {"error": "body_too_large"}}, status_code=413)
-            request._body = body  # type: ignore[attr-defined]
-        elif cl is not None:
+class BodyLimitMiddleware:
+    """Pure ASGI (not BaseHTTPMiddleware): no extra task group per request. py-spy showed
+    the @app.middleware("http") version on every request's stack."""
+
+    def __init__(self, app, max_bytes: int):
+        self.app, self.max = app, max_bytes
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] not in ("POST", "PUT", "PATCH"):
+            return await self.app(scope, receive, send)
+        headers = dict(scope.get("headers") or [])
+        cl = headers.get(b"content-length")
+        if cl is not None:
             try:
-                if int(cl) > settings.max_body_bytes:
-                    return JSONResponse({"detail": {"error": "body_too_large"}}, status_code=413)
+                too_big = int(cl) > self.max
             except ValueError:
-                return JSONResponse({"detail": {"error": "bad_content_length"}}, status_code=400)
-    return await call_next(request)
+                return await _reject(send, 400, "bad_content_length")
+            if too_big:
+                return await _reject(send, 413, "body_too_large")
+            return await self.app(scope, receive, send)
+        seen = 0
+
+        async def limited_receive():
+            nonlocal seen
+            msg = await receive()
+            if msg["type"] == "http.request":
+                seen += len(msg.get("body", b""))
+                if seen > self.max:
+                    raise _TooLarge()
+            return msg
+        try:
+            return await self.app(scope, limited_receive, send)
+        except _TooLarge:
+            return await _reject(send, 413, "body_too_large")
+
+
+class _TooLarge(Exception):
+    pass
+
+
+async def _reject(send, status: int, code: str):
+    import json as _json
+    body = _json.dumps({"detail": {"error": code}}).encode()
+    await send({"type": "http.response.start", "status": status,
+                "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
+    await send({"type": "http.response.body", "body": body})
+
+
+app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)
 
 
 @app.exception_handler(RequestValidationError)

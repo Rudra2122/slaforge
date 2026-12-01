@@ -9,10 +9,14 @@ mix() { local t=$1; echo "--rate realtime=$((t*20/100)) --rate standard=$((t*50/
 run() { python3 benchmarks/run_bench.py --out-root "$OUT" "$@" 2>&1 | grep -E "^/|valid" ; }
 case "$1" in
 A)  # capacity sweep, no inference work (V1 mocks return instantly; V2 BACKEND_MODE=noop)
-    for T in 100 200 300 400 500; do
+    for T in 100 150 200 250 300 400; do
       run --target v1 --v1-dir "$V1" --label "A_v1_rps$T" $(mix $T) --duration 30
       run --target v2 --label "A_v2noop_rps$T" $(mix $T) --duration 30 --env BACKEND_MODE=noop
     done
+    for T in 100 200 300; do run --target v1 --v1-dir "$V0" --label "A_v0recon_rps$T" $(mix $T) --duration 30; done ;;
+A2) # V2 only (after an optimisation), same grid
+    for T in 100 150 200 250 300; do run --target v2 --label "A_v2noop_rps$T" $(mix $T) --duration 30 --env BACKEND_MODE=noop; done
+    for T in 150 250; do run --target v1 --v1-dir "$V1" --label "A_v1_rps$T" $(mix $T) --duration 30; done
     for T in 100 200 300; do run --target v1 --v1-dir "$V0" --label "A_v0recon_rps$T" $(mix $T) --duration 30; done ;;
 R)  # repeatability at one load point (5 runs each)
     for i in 1 2 3 4 5; do

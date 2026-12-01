@@ -24,7 +24,11 @@ def make_engine(url: str | None = None) -> AsyncEngine:
         pool_size=settings.db_pool_size,
         max_overflow=settings.db_max_overflow,
         pool_timeout=settings.db_pool_timeout_s,
-        pool_pre_ping=True,
+        # pre_ping=False: py-spy showed _async_ping at ~4% of worker CPU (an extra round trip
+        # on every checkout, 2 per request). A dead pooled connection now fails one request
+        # with a handled 503 (and completion retries) instead of taxing every request.
+        pool_pre_ping=False,
+        pool_recycle=1800,
         connect_args={
             "server_settings": {"statement_timeout": str(settings.db_statement_timeout_ms)},
             "timeout": 3,
