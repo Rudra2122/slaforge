@@ -8,7 +8,7 @@ from app.models.tenant import Tenant
 from app.models.request_log import RequestLog
 from app.core.rate_limiter import rate_limiter, redis_client
 from app.core.router import router as adaptive_router, record_latency
-from app.core.cost import calculate_cost, check_budget, budget_utilization_pct
+from app.core.cost import calculate_cost, check_budget, budget_utilization_pct, deduct_cost
 from app.workers.small_model import small_model
 from app.workers.large_model import large_model
 from app.observability.metrics import (
@@ -73,13 +73,10 @@ async def run_inference(
     if sla_breached:
         SLA_BREACHES.labels(tenant_id=tenant.id, sla_tier=tenant.sla_tier).inc()
 
-    # 7. Cost calculation — accumulate in Redis, flushed to DB by background task
+    # 7. Cost calculation — RECONSTRUCTED V0: synchronous deduction on the request path
     cost = calculate_cost(model_choice, result["prompt_tokens"], result["completion_tokens"])
-    try:
-        await redis_client.incrbyfloat(f"cost_accum:{tenant.id}", cost)
-    except Exception:
-        pass 
-    
+    deduct_cost(db, tenant, cost)
+
     # 8. Prometheus metrics
     INFERENCE_REQUESTS.labels(
         tenant_id=tenant.id, sla_tier=tenant.sla_tier,
@@ -89,21 +86,15 @@ async def run_inference(
     COST_PER_REQUEST.labels(tenant_id=tenant.id, model_used=model_choice).observe(cost)
     TENANT_BUDGET_USED.labels(tenant_id=tenant.id).set(tenant.cost_used_usd)
 
-    # 9. Buffer log to Redis — background task flushes to DB every 5s
+    # 9. RECONSTRUCTED V0: synchronous PostgreSQL insert + commit on the request path
     log_id = str(uuid.uuid4())
-    log_data = {
-        "id": log_id,
-        "tenant_id": tenant.id,
-        "model_used": model_choice,
-        "routing_reason": routing_reason,
-        "latency_ms": latency_ms,
-        "prompt_tokens": result["prompt_tokens"],
-        "completion_tokens": result["completion_tokens"],
-        "cost_usd": cost,
-        "sla_tier": tenant.sla_tier.value,
-        "sla_breached": sla_breached,
-    }
-    await redis_client.lpush("log_buffer", json.dumps(log_data))
+    db.add(RequestLog(
+        id=log_id, tenant_id=tenant.id, model_used=model_choice,
+        routing_reason=routing_reason, latency_ms=latency_ms,
+        prompt_tokens=result["prompt_tokens"], completion_tokens=result["completion_tokens"],
+        cost_usd=cost, sla_tier=tenant.sla_tier.value, sla_breached=sla_breached,
+    ))
+    db.commit()
 
     return InferenceResponse(
         request_id=log_id,

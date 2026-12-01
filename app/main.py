@@ -57,6 +57,4 @@ async def flush_buffers():
         finally:
             db.close()
 
-@app.on_event("startup")
-async def startup():
-    asyncio.create_task(flush_buffers())
+# RECONSTRUCTED V0: no background flusher; writes are synchronous.
