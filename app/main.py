@@ -1,62 +1,122 @@
-from fastapi import FastAPI
-from prometheus_fastapi_instrumentator import Instrumentator
-from app.database import engine, SessionLocal
-from app.models import tenant as tenant_model, request_log as log_model
-from app.models.tenant import Tenant as TenantModel
-from app.models.request_log import RequestLog
-from app.api import tenants, inference
-from app.core.rate_limiter import redis_client
-import asyncio, json
+"""SLAForge V2 API process.
 
-tenant_model.Base.metadata.create_all(bind=engine)
-log_model.Base.metadata.create_all(bind=engine)
+V1 ran Base.metadata.create_all() at import time in every Gunicorn worker (races
+on an empty DB: CREATE TYPE slatier UniqueViolation -> workers fail to boot) and
+started an unmanaged background flusher per worker with no shutdown path.
+V2: schema only via Alembic; startup verifies dependencies and schema version;
+shutdown drains. Background persistence lives in a separate process
+(python -m app.persistence).
+"""
+from __future__ import annotations
 
-app = FastAPI(
-    title="SLAForge",
-    description="Multi-tenant ML Inference Platform with SLA Enforcement",
-    version="1.0.0",
-)
+import asyncio
+import logging
+from contextlib import asynccontextmanager
 
-Instrumentator().instrument(app).expose(app)
-app.include_router(tenants.router)
-app.include_router(inference.router)
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
-@app.get("/health")
-def health():
-    return {"status": "ok", "service": "SLAForge"}
+from app import db as dbm
+from app import redis_client
+from app import runtime as rtm
+from app.api import health, inference, tenants
+from app.config import settings
+from app.telemetry import metrics as M
+from app.telemetry.logging import log, setup
 
-async def flush_buffers():
+logger = logging.getLogger("slaforge")
+EXPECTED_SCHEMA = "0002_v2"
+
+
+async def _loop_lag_monitor():
+    loop = asyncio.get_running_loop()
     while True:
-        await asyncio.sleep(5)
-        db = SessionLocal()
-        try:
-            # Flush log buffer in bulk
-            batch = []
-            for _ in range(10000):  # max 10k per flush cycle
-                item = await redis_client.rpop("log_buffer")
-                if not item:
-                    break
-                batch.append(json.loads(item))
-            if batch:
-                db.bulk_insert_mappings(RequestLog, batch)
-                db.commit()
+        t = loop.time()
+        await asyncio.sleep(0.25)
+        M.EVENT_LOOP_LAG.observe(max(0.0, loop.time() - t - 0.25))
 
-            # Flush cost accumulators
-            keys = await redis_client.keys("cost_accum:*")
-            for key in keys:
-                val = await redis_client.getdel(key)
-                if val:
-                    tenant_id = key.split(":")[1]
-                    db.query(TenantModel).filter(
-                        TenantModel.id == tenant_id
-                    ).update({"cost_used_usd": TenantModel.cost_used_usd + float(val)})
-            if keys:
-                db.commit()
-        except Exception as e:
-            print(f"Flush error: {e}")
-        finally:
-            db.close()
 
-@app.on_event("startup")
-async def startup():
-    asyncio.create_task(flush_buffers())
+async def _startup_checks() -> None:
+    async with dbm.engine.connect() as c:
+        ver = (await c.execute(text("SELECT version_num FROM alembic_version"))).scalar_one_or_none()
+    if ver != EXPECTED_SCHEMA:
+        raise RuntimeError(f"schema version {ver!r} != {EXPECTED_SCHEMA!r}; run `alembic upgrade head`")
+    budget = await dbm.check_connection_budget()
+    if not budget["ok"]:
+        raise RuntimeError(f"DB pool budget {budget['configured_worst_case']} exceeds "
+                           f"max_connections {budget['max_connections']}; lower DB_POOL_SIZE or workers")
+    await redis_client.get_redis().ping()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    setup(settings.log_level)
+    await _startup_checks()
+    rt = rtm.build(redis_client.get_redis())
+    rt.background.append(asyncio.create_task(_loop_lag_monitor()))
+    rt.started = True
+    log(logger, logging.INFO, "started", backend_mode=settings.backend_mode.value,
+        routing=settings.routing_policy.value)
+    try:
+        yield
+    finally:
+        rt.draining = True
+        M.DRAINING.set(1)
+        loop = asyncio.get_running_loop()
+        end = loop.time() + settings.shutdown_grace_s
+        while rt.inflight and loop.time() < end:
+            await asyncio.sleep(0.05)
+        cancelled = sum(s.close() for s in rt.schedulers.values())
+        # give cancelled waiters a moment to write their terminal state
+        end2 = loop.time() + 2.0
+        while rt.inflight and loop.time() < end2:
+            await asyncio.sleep(0.05)
+        for t in rt.background:
+            t.cancel()
+        log(logger, logging.INFO, "shutdown", queued_cancelled=cancelled, inflight_left=rt.inflight)
+        await dbm.engine.dispose()
+        await redis_client.get_redis().aclose()
+
+
+app = FastAPI(title="SLAForge", version="2.0.0", lifespan=lifespan,
+              description="Multi-tenant inference gateway with deadline-aware admission and durable accounting")
+
+
+@app.middleware("http")
+async def body_limit(request: Request, call_next):
+    cl = request.headers.get("content-length")
+    if request.method in ("POST", "PUT", "PATCH"):
+        if cl is None and request.headers.get("transfer-encoding", "").lower() == "chunked":
+            body = b""
+            async for chunk in request.stream():
+                body += chunk
+                if len(body) > settings.max_body_bytes:
+                    return JSONResponse({"detail": {"error": "body_too_large"}}, status_code=413)
+            request._body = body  # type: ignore[attr-defined]
+        elif cl is not None:
+            try:
+                if int(cl) > settings.max_body_bytes:
+                    return JSONResponse({"detail": {"error": "body_too_large"}}, status_code=413)
+            except ValueError:
+                return JSONResponse({"detail": {"error": "bad_content_length"}}, status_code=400)
+    return await call_next(request)
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation(request: Request, exc: RequestValidationError):
+    errs = [{"loc": list(e.get("loc", [])), "msg": e.get("msg"), "type": e.get("type")} for e in exc.errors()]
+    return JSONResponse({"detail": {"error": "invalid_request", "errors": errs}}, status_code=422)
+
+
+@app.exception_handler(Exception)
+async def _unhandled(request: Request, exc: Exception):
+    log(logger, logging.ERROR, "unhandled", path=request.url.path, error=f"{type(exc).__name__}: {exc}")
+    return JSONResponse({"detail": {"error": "internal_error"}}, status_code=500)
+
+
+app.include_router(health.router)
+app.include_router(inference.router)
+app.include_router(tenants.admin)
+app.include_router(tenants.me)

@@ -13,10 +13,22 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-from app.database import Base
-from app.models import tenant, request_log
+from app.db import Base
+from app.models import tables  # noqa: F401  (registers V2 tables)
+from app.config import settings
 
 target_metadata = Base.metadata
+
+# Alembic runs synchronously; derive a sync URL from the app's async URL.
+_sync_url = os.environ.get("ALEMBIC_DATABASE_URL") or settings.database_url.replace("+asyncpg", "+psycopg2")
+config.set_main_option("sqlalchemy.url", _sync_url)
+
+
+def include_object(obj, name, type_, reflected, compare_to):
+    # V1 tables are retained (read-only legacy) and managed by revision 25f8f74cb653 only.
+    if type_ == "table" and reflected and compare_to is None and name in ("tenants", "request_logs"):
+        return False
+    return True
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:
@@ -63,7 +75,7 @@ def run_migrations_online() -> None:
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata
+            connection=connection, target_metadata=target_metadata, include_object=include_object
         )
 
         with context.begin_transaction():
