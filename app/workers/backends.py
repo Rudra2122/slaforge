@@ -162,6 +162,8 @@ class RealBackend:
         self._model = AutoModelForCausalLM.from_pretrained(model_id, dtype=dtype).to(device).eval()
         self._device = device
         self.load_seconds = time.perf_counter() - t0
+        self.eos_id = self._tok.eos_token_id
+        self.weight_bytes = sum(p.numel() * p.element_size() for p in self._model.parameters())
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"gen-{name}")
         self.tokenizer = self
 
@@ -189,15 +191,17 @@ class RealBackend:
             out = self._model.generate(**{k: v.to(self._device) for k, v in enc.items()},
                                        max_new_tokens=max_tokens, do_sample=False,
                                        stopping_criteria=StoppingCriteriaList([_Stop()]),
-                                       pad_token_id=self._tok.eos_token_id)
+                                       eos_token_id=self.eos_id,
+                                       pad_token_id=self._tok.pad_token_id if self._tok.pad_token_id is not None
+                                       else self.eos_id)
         gen_ids = out[0][n_in:].tolist()
         # billable completion tokens = generated ids (EOS included if produced; padding excluded)
         pad = self._tok.pad_token_id
-        while gen_ids and pad is not None and pad != self._tok.eos_token_id and gen_ids[-1] == pad:
+        while gen_ids and pad is not None and pad != self.eos_id and gen_ids[-1] == pad:
             gen_ids.pop()
         text = self._tok.decode(gen_ids, skip_special_tokens=True)
         finish = "cancelled" if stop.is_set() else (
-            "stop" if gen_ids and gen_ids[-1] == self._tok.eos_token_id else "length")
+            "stop" if gen_ids and gen_ids[-1] == self.eos_id else "length")
         ttft = (first["t"] - t0) * 1000 if "t" in first else None
         return GenResult(text=text, prompt_tokens=n_in, completion_tokens=len(gen_ids),
                          ttft_ms=ttft, finish_reason=finish)

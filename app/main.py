@@ -27,7 +27,7 @@ from app.telemetry import metrics as M
 from app.telemetry.logging import log, setup
 
 logger = logging.getLogger("slaforge")
-EXPECTED_SCHEMA = "0003_trace"
+EXPECTED_SCHEMA = "0004_scale"
 
 
 async def _loop_lag_monitor():

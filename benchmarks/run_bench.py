@@ -107,6 +107,8 @@ def main() -> None:
     ap.add_argument("--pg", default="postgresql://slaforge:slaforge@localhost:5432")
     ap.add_argument("--redis", default="redis://localhost:6379/3")
     ap.add_argument("--out-root", default=os.path.join(ROOT, "results"))
+    ap.add_argument("--monitor", type=float, default=0, help="seconds between resource samples (0=off)")
+    ap.add_argument("--model-servers", action="store_true", help="v2: run small/large in separate model-server processes")
     ap.add_argument("--power", action="store_true", help="macOS: sample powermetrics during the load phase "
                                                           "(needs passwordless sudo for powermetrics)")
     a = ap.parse_args()
@@ -131,6 +133,15 @@ def main() -> None:
                     "ADMIN_API_KEY": "bench-admin-key", "API_KEY_PEPPER": "bench-pepper",
                     "PROMETHEUS_MULTIPROC_DIR": f"/tmp/sf_prom_{a.port}", "LOG_LEVEL": "WARNING", **extra})
         env["ALEMBIC_DATABASE_URL"] = f"{a.pg.replace('postgresql://', 'postgresql+psycopg2://')}/{a.db}"
+        if a.model_servers:
+            for i, m in enumerate(("small", "large")):
+                port = a.port + 50 + i
+                procs.append(subprocess.Popen([sys.executable, "-m", "app.model_server", "--model", m, "--port", str(port)],
+                                              cwd=ROOT, env=env, stdout=open(os.path.join(out, f"model_{m}.log"), "w"),
+                                              stderr=subprocess.STDOUT, start_new_session=True))
+                env[f"MODEL_SERVER_{m.upper()}_URL"] = f"http://127.0.0.1:{port}"
+            for m, port in (("small", a.port + 50), ("large", a.port + 51)):
+                wait_http(f"http://127.0.0.1:{port}/health")
         subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=ROOT, env=env, check=True,
                        capture_output=True)
         srv_log = open(os.path.join(out, "server.log"), "w")
@@ -183,10 +194,20 @@ def main() -> None:
             collector = PowerCollector(interval_ms=500)
             collector.start()
             time.sleep(2)  # idle baseline before load
+        mon = None
+        if a.monitor and a.target == "v2":
+            from benchmarks.monitor import Monitor
+            mon = Monitor(env["ALEMBIC_DATABASE_URL"], a.redis.replace("/3", "/3"), os.path.join(out, "timeseries.csv"),
+                          interval=a.monitor, power=collector).start()
         t_load0 = time.monotonic() + 0.5  # openloop starts its schedule 0.5 s after launch
         subprocess.run(cmd, check=True, cwd=ROOT, env=dict(os.environ, PYTHONPATH=ROOT),
                        stdout=open(os.path.join(out, "loadgen.log"), "w"), stderr=subprocess.STDOUT)
         t_load1 = t_load0 + a.duration
+        if mon:
+            time.sleep(min(30, a.monitor * 3))  # observe drain after load stops
+            mon.stop()
+            from benchmarks.monitor import stability_verdict
+            json.dump(stability_verdict(mon.rows), open(os.path.join(out, "stability.json"), "w"), indent=1)
         if collector:
             time.sleep(1)
             collector.stop()

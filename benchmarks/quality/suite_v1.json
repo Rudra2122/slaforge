@@ -1,0 +1,388 @@
+{
+ "version": "slaforge-quality-v1",
+ "items": [
+  {
+   "id": "qa-0",
+   "family": "qa",
+   "prompt": "Answer with only the answer.\nQuestion: What is the chemical symbol for gold?\nAnswer:",
+   "answers": [
+    "au"
+   ]
+  },
+  {
+   "id": "qa-1",
+   "family": "qa",
+   "prompt": "Answer with only the answer.\nQuestion: How many continents are there on Earth?\nAnswer:",
+   "answers": [
+    "7",
+    "seven"
+   ]
+  },
+  {
+   "id": "qa-2",
+   "family": "qa",
+   "prompt": "Answer with only the answer.\nQuestion: What planet is known as the Red Planet?\nAnswer:",
+   "answers": [
+    "mars"
+   ]
+  },
+  {
+   "id": "qa-3",
+   "family": "qa",
+   "prompt": "Answer with only the answer.\nQuestion: Who wrote the play Romeo and Juliet?\nAnswer:",
+   "answers": [
+    "shakespeare"
+   ]
+  },
+  {
+   "id": "qa-4",
+   "family": "qa",
+   "prompt": "Answer with only the answer.\nQuestion: What is the boiling point of water at sea level in degrees Celsius?\nAnswer:",
+   "answers": [
+    "100"
+   ]
+  },
+  {
+   "id": "qa-5",
+   "family": "qa",
+   "prompt": "Answer with only the answer.\nQuestion: What is the largest ocean on Earth?\nAnswer:",
+   "answers": [
+    "pacific"
+   ]
+  },
+  {
+   "id": "qa-6",
+   "family": "qa",
+   "prompt": "Answer with only the answer.\nQuestion: What gas do plants absorb from the atmosphere for photosynthesis?\nAnswer:",
+   "answers": [
+    "carbon dioxide",
+    "co2"
+   ]
+  },
+  {
+   "id": "qa-7",
+   "family": "qa",
+   "prompt": "Answer with only the answer.\nQuestion: What is the capital city of Japan?\nAnswer:",
+   "answers": [
+    "tokyo"
+   ]
+  },
+  {
+   "id": "qa-8",
+   "family": "qa",
+   "prompt": "Answer with only the answer.\nQuestion: How many sides does a hexagon have?\nAnswer:",
+   "answers": [
+    "6",
+    "six"
+   ]
+  },
+  {
+   "id": "qa-9",
+   "family": "qa",
+   "prompt": "Answer with only the answer.\nQuestion: What is the square root of 81?\nAnswer:",
+   "answers": [
+    "9",
+    "nine"
+   ]
+  },
+  {
+   "id": "sum-0",
+   "family": "summarization",
+   "prompt": "Summarize in one sentence.\nText: The city council voted on Tuesday to extend library hours on weekends. The change, which begins next month, was approved after residents asked for more evening study space. Funding will come from the existing culture budget.\nSummary:",
+   "reference": "The council approved longer weekend library hours starting next month, funded from the culture budget, after residents requested more study space."
+  },
+  {
+   "id": "sum-1",
+   "family": "summarization",
+   "prompt": "Summarize in one sentence.\nText: A new study found that people who walked for thirty minutes a day slept better than those who did not exercise. Researchers followed 500 adults for six months and measured sleep quality with wrist sensors.\nSummary:",
+   "reference": "A six-month study of 500 adults found daily thirty-minute walks improved sleep quality."
+  },
+  {
+   "id": "sum-2",
+   "family": "summarization",
+   "prompt": "Summarize in one sentence.\nText: The company reported a 12 percent rise in quarterly revenue, driven by strong demand for its cloud services. However, profits fell slightly because of higher spending on data centers.\nSummary:",
+   "reference": "Quarterly revenue rose 12 percent on cloud demand, but profit dipped due to data center spending."
+  },
+  {
+   "id": "sum-3",
+   "family": "summarization",
+   "prompt": "Summarize in one sentence.\nText: Heavy rain caused flooding in several low-lying neighborhoods overnight. Emergency crews evacuated dozens of residents, and officials said schools in the area would stay closed on Monday.\nSummary:",
+   "reference": "Overnight floods forced evacuations and closed local schools on Monday."
+  },
+  {
+   "id": "sum-4",
+   "family": "summarization",
+   "prompt": "Summarize in one sentence.\nText: The museum will display a collection of ancient coins discovered by farmers last year. Experts say the coins are about two thousand years old and were likely buried during a period of conflict.\nSummary:",
+   "reference": "The museum will show two-thousand-year-old coins found by farmers, likely buried during a conflict."
+  },
+  {
+   "id": "sum-5",
+   "family": "summarization",
+   "prompt": "Summarize in one sentence.\nText: Engineers finished repairs on the main bridge two weeks ahead of schedule. Traffic, which had been diverted for three months, will return to normal starting Friday.\nSummary:",
+   "reference": "Bridge repairs finished early and normal traffic resumes Friday after a three-month diversion."
+  },
+  {
+   "id": "sum-6",
+   "family": "summarization",
+   "prompt": "Summarize in one sentence.\nText: The school introduced a program that pairs older students with younger ones for weekly reading sessions. Teachers say reading scores have improved for both groups since the program began.\nSummary:",
+   "reference": "A weekly peer reading program improved reading scores for both older and younger students."
+  },
+  {
+   "id": "sum-7",
+   "family": "summarization",
+   "prompt": "Summarize in one sentence.\nText: A local bakery won a national award for its sourdough bread. The owner said the recipe uses a starter that has been kept alive for more than forty years.\nSummary:",
+   "reference": "A bakery won a national sourdough award using a starter kept alive for over forty years."
+  },
+  {
+   "id": "sum-8",
+   "family": "summarization",
+   "prompt": "Summarize in one sentence.\nText: The airline announced it will add direct flights between the two cities in the spring. Tickets go on sale next week, and the route will operate three times per week.\nSummary:",
+   "reference": "The airline will launch thrice-weekly direct flights between the cities in spring, with tickets on sale next week."
+  },
+  {
+   "id": "sum-9",
+   "family": "summarization",
+   "prompt": "Summarize in one sentence.\nText: Scientists observed a comet that will pass closest to Earth next month. It should be visible without a telescope in dark areas shortly before sunrise.\nSummary:",
+   "reference": "A comet passing near Earth next month should be visible to the naked eye before sunrise in dark areas."
+  },
+  {
+   "id": "json-0",
+   "family": "structured",
+   "prompt": "Extract the person as JSON with keys \"name\" (string) and \"age\" (integer). Output only JSON.\nText: Alice is 30 years old.\nJSON:",
+   "expected": {
+    "name": "Alice",
+    "age": 30
+   }
+  },
+  {
+   "id": "json-1",
+   "family": "structured",
+   "prompt": "Extract the person as JSON with keys \"name\" (string) and \"age\" (integer). Output only JSON.\nText: Bob is 45 years old.\nJSON:",
+   "expected": {
+    "name": "Bob",
+    "age": 45
+   }
+  },
+  {
+   "id": "json-2",
+   "family": "structured",
+   "prompt": "Extract the person as JSON with keys \"name\" (string) and \"age\" (integer). Output only JSON.\nText: Carmen is 22 years old.\nJSON:",
+   "expected": {
+    "name": "Carmen",
+    "age": 22
+   }
+  },
+  {
+   "id": "json-3",
+   "family": "structured",
+   "prompt": "Extract the person as JSON with keys \"name\" (string) and \"age\" (integer). Output only JSON.\nText: Deepak is 51 years old.\nJSON:",
+   "expected": {
+    "name": "Deepak",
+    "age": 51
+   }
+  },
+  {
+   "id": "json-4",
+   "family": "structured",
+   "prompt": "Extract the person as JSON with keys \"name\" (string) and \"age\" (integer). Output only JSON.\nText: Elena is 37 years old.\nJSON:",
+   "expected": {
+    "name": "Elena",
+    "age": 37
+   }
+  },
+  {
+   "id": "json-5",
+   "family": "structured",
+   "prompt": "Extract the person as JSON with keys \"name\" (string) and \"age\" (integer). Output only JSON.\nText: Farah is 29 years old.\nJSON:",
+   "expected": {
+    "name": "Farah",
+    "age": 29
+   }
+  },
+  {
+   "id": "json-6",
+   "family": "structured",
+   "prompt": "Extract the person as JSON with keys \"name\" (string) and \"age\" (integer). Output only JSON.\nText: Gustavo is 63 years old.\nJSON:",
+   "expected": {
+    "name": "Gustavo",
+    "age": 63
+   }
+  },
+  {
+   "id": "json-7",
+   "family": "structured",
+   "prompt": "Extract the person as JSON with keys \"name\" (string) and \"age\" (integer). Output only JSON.\nText: Hana is 18 years old.\nJSON:",
+   "expected": {
+    "name": "Hana",
+    "age": 18
+   }
+  },
+  {
+   "id": "json-8",
+   "family": "structured",
+   "prompt": "Extract the person as JSON with keys \"name\" (string) and \"age\" (integer). Output only JSON.\nText: Ibrahim is 40 years old.\nJSON:",
+   "expected": {
+    "name": "Ibrahim",
+    "age": 40
+   }
+  },
+  {
+   "id": "json-9",
+   "family": "structured",
+   "prompt": "Extract the person as JSON with keys \"name\" (string) and \"age\" (integer). Output only JSON.\nText: Jun is 34 years old.\nJSON:",
+   "expected": {
+    "name": "Jun",
+    "age": 34
+   }
+  },
+  {
+   "id": "code-0",
+   "family": "code",
+   "prompt": "Write a Python function add(a, b) that returns the sum of a and b. Output only the code.\n```python\n",
+   "tests": [
+    "assert add(2, 3) == 5",
+    "assert add(-1, 1) == 0"
+   ]
+  },
+  {
+   "id": "code-1",
+   "family": "code",
+   "prompt": "Write a Python function is_even(n) that returns True if n is even, otherwise False. Output only the code.\n```python\n",
+   "tests": [
+    "assert is_even(4) is True",
+    "assert is_even(7) is False"
+   ]
+  },
+  {
+   "id": "code-2",
+   "family": "code",
+   "prompt": "Write a Python function reverse_string(s) that returns the string s reversed. Output only the code.\n```python\n",
+   "tests": [
+    "assert reverse_string('abc') == 'cba'",
+    "assert reverse_string('') == ''"
+   ]
+  },
+  {
+   "id": "code-3",
+   "family": "code",
+   "prompt": "Write a Python function factorial(n) that returns n factorial for n >= 0. Output only the code.\n```python\n",
+   "tests": [
+    "assert factorial(0) == 1",
+    "assert factorial(5) == 120"
+   ]
+  },
+  {
+   "id": "code-4",
+   "family": "code",
+   "prompt": "Write a Python function max_of_list(xs) that returns the largest element of a non-empty list. Output only the code.\n```python\n",
+   "tests": [
+    "assert max_of_list([3, 9, 2]) == 9"
+   ]
+  },
+  {
+   "id": "code-5",
+   "family": "code",
+   "prompt": "Write a Python function count_vowels(s) that returns the number of vowels (a, e, i, o, u, case-insensitive) in s. Output only the code.\n```python\n",
+   "tests": [
+    "assert count_vowels('Hello') == 2",
+    "assert count_vowels('xyz') == 0"
+   ]
+  },
+  {
+   "id": "code-6",
+   "family": "code",
+   "prompt": "Write a Python function is_palindrome(s) that returns True if s reads the same forwards and backwards. Output only the code.\n```python\n",
+   "tests": [
+    "assert is_palindrome('racecar')",
+    "assert not is_palindrome('abc')"
+   ]
+  },
+  {
+   "id": "code-7",
+   "family": "code",
+   "prompt": "Write a Python function fizzbuzz(n) that returns 'Fizz' if n divisible by 3, 'Buzz' if by 5, 'FizzBuzz' if by both, else str(n). Output only the code.\n```python\n",
+   "tests": [
+    "assert fizzbuzz(15) == 'FizzBuzz'",
+    "assert fizzbuzz(9) == 'Fizz'",
+    "assert fizzbuzz(7) == '7'"
+   ]
+  },
+  {
+   "id": "code-8",
+   "family": "code",
+   "prompt": "Write a Python function sum_digits(n) that returns the sum of the decimal digits of a non-negative integer n. Output only the code.\n```python\n",
+   "tests": [
+    "assert sum_digits(1234) == 10",
+    "assert sum_digits(0) == 0"
+   ]
+  },
+  {
+   "id": "code-9",
+   "family": "code",
+   "prompt": "Write a Python function unique_sorted(xs) that returns a sorted list of the unique elements of xs. Output only the code.\n```python\n",
+   "tests": [
+    "assert unique_sorted([3, 1, 3, 2]) == [1, 2, 3]"
+   ]
+  },
+  {
+   "id": "math-0",
+   "family": "reasoning",
+   "prompt": "Solve the problem. End your answer with 'Answer: <number>'.\nProblem: A shop sells pens for 3 dollars each. Maria buys 4 pens and pays with a 20 dollar bill. How much change does she get?\n",
+   "answer": 8
+  },
+  {
+   "id": "math-1",
+   "family": "reasoning",
+   "prompt": "Solve the problem. End your answer with 'Answer: <number>'.\nProblem: A train travels 60 kilometers per hour for 3 hours. How many kilometers does it travel?\n",
+   "answer": 180
+  },
+  {
+   "id": "math-2",
+   "family": "reasoning",
+   "prompt": "Solve the problem. End your answer with 'Answer: <number>'.\nProblem: Tom has 12 apples. He gives 5 to Ana and then buys 7 more. How many apples does Tom have now?\n",
+   "answer": 14
+  },
+  {
+   "id": "math-3",
+   "family": "reasoning",
+   "prompt": "Solve the problem. End your answer with 'Answer: <number>'.\nProblem: A rectangle is 8 meters long and 5 meters wide. What is its area in square meters?\n",
+   "answer": 40
+  },
+  {
+   "id": "math-4",
+   "family": "reasoning",
+   "prompt": "Solve the problem. End your answer with 'Answer: <number>'.\nProblem: There are 24 students in a class. One third of them wear glasses. How many students wear glasses?\n",
+   "answer": 8
+  },
+  {
+   "id": "math-5",
+   "family": "reasoning",
+   "prompt": "Solve the problem. End your answer with 'Answer: <number>'.\nProblem: A recipe needs 2 eggs for every 3 cups of flour. How many eggs are needed for 9 cups of flour?\n",
+   "answer": 6
+  },
+  {
+   "id": "math-6",
+   "family": "reasoning",
+   "prompt": "Solve the problem. End your answer with 'Answer: <number>'.\nProblem: Sara reads 15 pages a day. How many pages does she read in 2 weeks?\n",
+   "answer": 210
+  },
+  {
+   "id": "math-7",
+   "family": "reasoning",
+   "prompt": "Solve the problem. End your answer with 'Answer: <number>'.\nProblem: A bus has 40 seats. 27 are taken. How many seats are free?\n",
+   "answer": 13
+  },
+  {
+   "id": "math-8",
+   "family": "reasoning",
+   "prompt": "Solve the problem. End your answer with 'Answer: <number>'.\nProblem: If 5 notebooks cost 35 dollars, how much do 2 notebooks cost?\n",
+   "answer": 14
+  },
+  {
+   "id": "math-9",
+   "family": "reasoning",
+   "prompt": "Solve the problem. End your answer with 'Answer: <number>'.\nProblem: A tank holds 120 liters and is three quarters full. How many liters are in the tank?\n",
+   "answer": 90
+  }
+ ]
+}
