@@ -50,8 +50,16 @@ class RouteDecision:
 
 class FeasibilityRouter:
     def __init__(self, estimator, schedulers: dict, breakers: dict, margin: float,
-                 policy: RoutingPolicy = RoutingPolicy.ADAPTIVE, preference: str = "quality_first"):
+                 policy: RoutingPolicy = RoutingPolicy.ADAPTIVE, preference: str = "quality_first",
+                 hysteresis: float = 0.10):
         self.prefs = PREFERENCES[preference]
+        # Hysteresis: once a (tier, workload segment) has fallen back from its preferred model,
+        # the preferred model must fit within remaining*(1-h) -- not just remaining -- before
+        # traffic returns to it. Without this, a segment whose estimate sits on the deadline
+        # boundary flips models on every estimate refresh (tests/unit: test_hysteresis_*).
+        self.hysteresis = hysteresis
+        self._fell_back: dict[tuple, bool] = {}
+        self.switches = 0
         self.est = estimator
         self.sched = schedulers
         self.breakers = breakers
@@ -74,6 +82,8 @@ class FeasibilityRouter:
             pred, cold = self.predict("large", tier, n_in, n_out)
             return RouteDecision("large", RoutingReason.STATIC_POLICY, pred, cold)
 
+        from app.routing.estimator import bucket
+        seg = (tier, *bucket(n_in, n_out))
         prefs = self.prefs[tier]
         skipped_unhealthy = False
         best_pred = float("inf")
@@ -85,7 +95,14 @@ class FeasibilityRouter:
             best_pred = min(best_pred, pred)
             if tier == "batch":
                 return RouteDecision(m, RoutingReason.COST_POLICY, pred, cold)
-            if pred <= remaining_ms:
+            budget = remaining_ms
+            if i == 0 and self._fell_back.get(seg) and len(prefs) > 1:
+                budget = remaining_ms * (1.0 - self.hysteresis)
+            if pred <= budget:
+                was = self._fell_back.get(seg, False)
+                self._fell_back[seg] = i != 0
+                if was != (i != 0):
+                    self.switches += 1
                 if i == 0:
                     reason = RoutingReason.WITHIN_DEADLINE
                 elif skipped_unhealthy:

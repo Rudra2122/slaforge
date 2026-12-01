@@ -124,6 +124,7 @@ class RequestEvent(Base):
     charge_micros = Column(BigInteger)
     pricing_version = Column(String(32))
     response_json = Column(JSONB)  # stored for idempotent replay
+    trace_id = Column(String(32))  # OpenTelemetry trace id (when tracing enabled)
     __table_args__ = (
         CheckConstraint(_in("state", REQUEST_STATES), name="ck_req_state"),
         CheckConstraint(_in("tier", TIERS), name="ck_req_tier"),

@@ -156,3 +156,65 @@ def test_router_batch_cost_policy_and_static_policies():
 
 def test_routing_reason_cardinality_is_bounded():
     assert len(list(RoutingReason)) <= 8
+
+
+# ── hysteresis ───────────────────────────────────────────────────────────────
+def test_hysteresis_prevents_flapping_at_the_boundary():
+    """Preferred model's estimate oscillates +-2% around the deadline. Without hysteresis the
+    decision flips every time; with 10% hysteresis it falls back once and stays."""
+    from app.routing.router import PREFERENCES
+
+    def run(h):
+        c = Clock()
+        est = LatencyEstimator(60, 1, 0, {"small": 100.0, "large": 30.0}, clock=c)
+        sch = {"small": ModelScheduler("small", 4, 1, 10), "large": ModelScheduler("large", 4, 1, 10)}
+        br = {m: CircuitBreaker(m, 100, 10, 1, 1, clock=c) for m in ("small", "large")}
+        r = FeasibilityRouter(est, sch, br, margin=1.0, preference="small_first", hysteresis=h)
+        picks = []
+        for i in range(40):
+            est.cold["small"] = 100.0 * (1.02 if i % 2 else 0.98)   # straddles a 100 ms budget
+            picks.append(r.route("realtime", 100.0, 10, 10).model)
+        return r.switches, picks
+    flappy, _ = run(0.0)
+    stable, picks = run(0.10)
+    assert flappy >= 30
+    assert stable == 1 and set(picks[2:]) == {"large"}
+
+
+# ── CompilerBench profile import ─────────────────────────────────────────────
+import os as _os
+FX = _os.path.join(_os.path.dirname(_os.path.dirname(__file__)), "fixtures", "compilerbench_run")
+M3 = {"machine": "arm64", "system": "Darwin", "chip": "Apple M3"}
+
+
+def test_compilerbench_profile_predicts_exec():
+    from app.routing.profiles import load_compilerbench_run
+    p = load_compilerbench_run(FX, "small_fx", "mlx", host=M3)
+    assert p.compatible and p.perplexity == 14.2 and p.mj_per_token == 35.0
+    assert p.predict_exec_ms(128, 50) == pytest.approx(20 + 50 / 100 * 1000)
+    mid = p.predict_exec_ms(576, 10)              # halfway between 128 and 1024
+    assert mid == pytest.approx(55 + 10 / 90 * 1000)
+
+
+def test_compilerbench_profile_rejects_other_hardware_or_runtime():
+    from app.routing.profiles import ProfileIncompatible, load_compilerbench_run
+    with pytest.raises(ProfileIncompatible, match="chip"):
+        load_compilerbench_run(FX, "small_fx", "mlx", host={"machine": "x86_64", "system": "Linux"} | {"chip": "Xeon"})
+    with pytest.raises(ProfileIncompatible, match="backend"):
+        load_compilerbench_run(FX, "small_fx", "transformers", host=M3)
+    with pytest.raises(ProfileIncompatible, match="errors"):
+        load_compilerbench_run(FX, "broken_fx", "mlx", host=M3)
+    p = load_compilerbench_run(FX, "small_fx", "transformers", host=M3, allow_mismatch=True)
+    assert not p.compatible
+
+
+def test_compilerbench_priors_replace_cold_start_until_live_samples():
+    from app.routing.profiles import ProfilePriors, load_compilerbench_run
+    pri = ProfilePriors({"small": load_compilerbench_run(FX, "small_fx", "mlx", host=M3)})
+    c = Clock()
+    e = LatencyEstimator(60, 3, 0, {"small": 999.0, "large": 999.0}, clock=c, prior=pri)
+    assert e.p95("small", 128, 50)[0] == pytest.approx(520.0)     # prior, not 999
+    assert e.p95("large", 128, 50)[0] == 999.0                    # no profile -> flat default
+    for _ in range(3):
+        e.record("small", 128, 50, 42.0)
+    assert e.p95("small", 128, 50)[0] == 42.0                     # live data wins

@@ -56,6 +56,10 @@ class Settings(BaseSettings):
     backend_mode: BackendMode = BackendMode.SIMULATED
     small_model_id: str = "Qwen/Qwen2.5-0.5B-Instruct"
     large_model_id: str = "Qwen/Qwen2.5-1.5B-Instruct"
+    # If set, API workers call a separate model-server process (app/model_server.py) for that
+    # model; the server owns the model and the per-model scheduler.
+    model_server_small_url: str = ""
+    model_server_large_url: str = ""
     small_context_tokens: int = 4096
     large_context_tokens: int = 4096
     # Per-process execution slots per model (bounded concurrency)
@@ -92,6 +96,12 @@ class Settings(BaseSettings):
     router_min_samples: int = 20
     router_window_s: float = 60.0
     router_safety_margin: float = 1.2
+    router_hysteresis: float = 0.10
+    # CompilerBench priors: run dir (runs/llm/<run_id>) + model ids for "small"/"large"
+    compilerbench_run_dir: str = ""
+    compilerbench_small_id: str = ""
+    compilerbench_large_id: str = ""
+    compilerbench_backend: str = "transformers"
     router_refresh_s: float = 1.0
     cold_start_small_ms: float = 150.0   # conservative until min_samples reached
     cold_start_large_ms: float = 400.0

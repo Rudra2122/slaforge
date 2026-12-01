@@ -53,3 +53,27 @@ def test_efficiency_matches_plan_example():
     assert e["j_per_successful_request"] == pytest.approx(0.05)
     assert e["j_per_sla_compliant_request"] == pytest.approx(0.0505, rel=1e-3)
     assert e["compliant_requests_per_joule"] == pytest.approx(19.8)
+
+
+def test_power_exporter_gauges_from_samples():
+    from prometheus_client import CollectorRegistry, generate_latest
+    from app.telemetry.power_exporter import PowerGauges
+    reg = CollectorRegistry()
+    g = PowerGauges(reg)
+    g.update(parse_plist_sample(synthetic(cpu=4000, gpu=1500, thermal="Fair"), 10.0))
+    g.tick(12.5)
+    out = generate_latest(reg).decode()
+    assert 'slaforge_soc_power_watts{component="combined"} 5.5' in out
+    assert 'slaforge_thermal_pressure{level="Fair"} 1.0' in out
+    assert 'slaforge_thermal_pressure{level="Nominal"} 0.0' in out
+    assert "slaforge_power_sample_age_seconds 2.5" in out
+
+
+def test_resource_sampler_sets_process_and_host_metrics():
+    from prometheus_client import REGISTRY, generate_latest
+    from app.telemetry.resources import ResourceSampler
+    r = ResourceSampler("api").sample_once()
+    assert r["rss"] > 10_000_000
+    out = generate_latest(REGISTRY).decode()
+    assert 'slaforge_process_rss_bytes{role="api"}' in out
+    assert "slaforge_host_memory_available_bytes" in out

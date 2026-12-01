@@ -27,7 +27,7 @@ from app.telemetry import metrics as M
 from app.telemetry.logging import log, setup
 
 logger = logging.getLogger("slaforge")
-EXPECTED_SCHEMA = "0002_v2"
+EXPECTED_SCHEMA = "0003_trace"
 
 
 async def _loop_lag_monitor():
@@ -53,9 +53,13 @@ async def _startup_checks() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     setup(settings.log_level)
+    from app.telemetry.tracing import init_tracing
+    init_tracing("slaforge-api")
     await _startup_checks()
     rt = rtm.build(redis_client.get_redis())
     rt.background.append(asyncio.create_task(_loop_lag_monitor()))
+    from app.telemetry.resources import ResourceSampler
+    rt.background.append(asyncio.create_task(ResourceSampler("api", engine=dbm.engine).run()))
     rt.started = True
     log(logger, logging.INFO, "started", backend_mode=settings.backend_mode.value,
         routing=settings.routing_policy.value)

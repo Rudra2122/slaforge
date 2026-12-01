@@ -83,7 +83,7 @@ def _parse(fields: dict) -> dict:
     return {"e": eid, "r": p["request_id"], "t": p["tenant_id"], "tier": p["tier"], "m": p.get("model"),
             "o": p["outcome"], "e2e": p.get("e2e_ms"), "q": p.get("queue_ms"), "x": p.get("exec_ms"),
             "pt": p.get("prompt_tokens"), "ct": p.get("completion_tokens"), "c": p.get("charge_micros"),
-            "at": occurred}
+            "at": occurred, "_tp": p.get("traceparent")}
 
 
 _INSERT = text("""
@@ -115,8 +115,12 @@ async def apply_entries(entries: list[tuple[str, dict]], consumer: str) -> dict:
             counts["dead_letter"] += 1
     if good:
         async with dbm.SessionLocal() as s, s.begin():
+            from app.telemetry.tracing import continued
             for sid, row in good:
-                res = await s.execute(_INSERT, row)
+                tp = row.pop("_tp", None)
+                with continued({"traceparent": tp} if tp else None, "persist.apply", request_id=row["r"],
+                               outcome=row["o"]):
+                    res = await s.execute(_INSERT, row)
                 if res.rowcount == 1:
                     counts["inserted"] += 1
                 else:
@@ -184,6 +188,8 @@ async def update_gauges() -> None:
 
 async def run(stop: asyncio.Event) -> None:
     consumer = f"{socket.gethostname()}-{os.getpid()}"
+    from app.telemetry.resources import ResourceSampler
+    sampler = asyncio.create_task(ResourceSampler("persistence", engine=dbm.engine).run())
     await ensure_group()
     log(logger, logging.INFO, "persistence worker started", consumer=consumer)
     tick = 0
@@ -204,11 +210,14 @@ async def run(stop: asyncio.Event) -> None:
             log(logger, logging.WARNING, "persistence loop error", error=f"{type(e).__name__}: {e}")
             await asyncio.sleep(backoff)
             backoff = min(5.0, backoff * 2)
+    sampler.cancel()
     log(logger, logging.INFO, "persistence worker stopped")
 
 
 def main() -> None:
     setup(settings.log_level)
+    from app.telemetry.tracing import init_tracing
+    init_tracing("slaforge-persistence")
     stop = asyncio.Event()
 
     async def _main():

@@ -1,0 +1,15 @@
+{
+ "run_id": "SYNTHETIC-fixture",
+ "git_commit": "0000000000000000000000000000000000000000",
+ "git_dirty": false,
+ "hardware": {
+  "machine": "arm64",
+  "system": "Darwin 27.0.0",
+  "chip": "Apple M3",
+  "cpu_count": 8
+ },
+ "runtime_versions": {
+  "mlx": "0.0-fixture"
+ },
+ "models": []
+}

@@ -13,7 +13,7 @@ import re
 import threading
 import uuid
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DBAPIError, OperationalError, SQLAlchemyError
 
@@ -32,8 +32,9 @@ from app.sla.contracts import contract_for
 from app.sla.deadline import Deadline, now_ns
 from app.sla.lifecycle import Timeline
 from app.telemetry import metrics as M
+from app.telemetry import tracing
 from app.telemetry.logging import log
-from app.workers.backends import BackendError
+from app.workers.backends import BackendError, BackendQueueExpired, BackendQueueFull
 
 router = APIRouter(tags=["inference"])
 logger = logging.getLogger("slaforge.inference")
@@ -113,6 +114,20 @@ async def _finalize_failure(*, request_id, principal, tier, model, outcome, code
 @router.post("/v2/inference")
 async def run_inference(payload: InferenceRequest, principal: Principal = Depends(require_tenant),
                         idempotency_key: str | None = Header(default=None, alias="Idempotency-Key")):
+    with tracing.span("inference", tier=principal.tier, tenant_id=principal.tenant_id) as root:
+        try:
+            return await _run_inference(payload, principal, idempotency_key, root)
+        except HTTPException as e:
+            if root is not None:
+                code = e.detail.get("error") if isinstance(e.detail, dict) else str(e.detail)
+                root.set_attribute("http.status_code", e.status_code)
+                root.set_attribute("outcome.code", code or "")
+                if e.status_code >= 500:
+                    tracing.mark_error(root, code or "5xx")
+            raise
+
+
+async def _run_inference(payload, principal, idempotency_key, root):
     rt = rtm.get()
     tl = Timeline()
     tier = principal.tier
@@ -171,14 +186,20 @@ async def run_inference(payload: InferenceRequest, principal: Principal = Depend
 
     # ── admission: rate + token workload + concurrency, atomically ──────────
     request_id = str(uuid.uuid4())
+    if root is not None:
+        root.set_attribute("request_id", request_id)
+        root.set_attribute("model", model)
+        root.set_attribute("routing.reason", dec.reason.value)
+        root.set_attribute("routing.predicted_ms", round(dec.predicted_ms, 2))
     lease_ms = contract.deadline_ms + settings.reservation_grace_s * 1000
     t0 = now_ns()
     try:
-        d = await rt.admission.try_admit(
-            principal.tenant_id,
-            Quota(principal.requests_per_minute, principal.burst, principal.tokens_per_minute,
-                  principal.max_concurrent),
-            n_in + payload.max_tokens, request_id, lease_ms)
+        with tracing.span("admission"):
+            d = await rt.admission.try_admit(
+                principal.tenant_id,
+                Quota(principal.requests_per_minute, principal.burst, principal.tokens_per_minute,
+                      principal.max_concurrent),
+                n_in + payload.max_tokens, request_id, lease_ms)
     except AdmissionUnavailable:
         M.DEP_ERRORS.labels("redis", "admission").inc()
         raise reject(503, "admission_unavailable", "dependency", headers={"Retry-After": "1"})
@@ -205,13 +226,15 @@ async def _admitted_path(rt, tl, deadline, contract, principal, payload, idempot
     t0 = now_ns()
 
     async def _reserve():
-        async with dbm.SessionLocal() as s:
-            return await ledger.reserve(s, request_id=request_id, tenant_id=principal.tenant_id,
-                                        amount_micros=reserve_amt, tier=tier, model=model,
-                                        routing_reason=dec.reason.value, deadline_ms=contract.deadline_ms,
-                                        idempotency_key=idempotency_key, payload_digest=digest,
-                                        received_at=tl.wall_received,
-                                        lease_seconds=(contract.deadline_ms / 1000) + settings.reservation_grace_s)
+        with tracing.span("reserve", amount_micros=reserve_amt):
+            async with dbm.SessionLocal() as s:
+                return await ledger.reserve(s, request_id=request_id, tenant_id=principal.tenant_id,
+                                            amount_micros=reserve_amt, tier=tier, model=model,
+                                            routing_reason=dec.reason.value, deadline_ms=contract.deadline_ms,
+                                            idempotency_key=idempotency_key, payload_digest=digest,
+                                            received_at=tl.wall_received,
+                                            lease_seconds=(contract.deadline_ms / 1000) + settings.reservation_grace_s,
+                                            trace_id=tracing.trace_id_hex())
     async def _cancelled_after_admit(_):
         await _write_failure(request_id=request_id, principal=principal, tier=tier, model=model,
                              outcome="CANCELLED", code="cancel_during_admission", e2e=tl.e2e_ms_now(),
@@ -252,7 +275,8 @@ async def _admitted_path(rt, tl, deadline, contract, principal, payload, idempot
         tl.mark("queued")
         M.QUEUE_DEPTH.labels(model, tier).inc()
         try:
-            slot = await sched.acquire(tier, deadline, est_exec_ms=sched_est)
+            with tracing.span("queue", model=model):
+                slot = await sched.acquire(tier, deadline, est_exec_ms=sched_est)
         except QueueFull:
             await _finalize_failure(outcome="REJECTED", code="queue_full", **common)
             raise _Terminated(err(503, "queue_full", headers={"Retry-After": "1"}, request_id=request_id))
@@ -275,14 +299,27 @@ async def _admitted_path(rt, tl, deadline, contract, principal, payload, idempot
             allowed_by_breaker = True
             M.RUNNING.labels(model).inc()
             try:
-                result = await asyncio.wait_for(backend_generate(rt, model, payload, stop),
-                                                timeout=max(0.001, deadline.remaining_s))
+                with tracing.span("exec", model=model, max_tokens=payload.max_tokens):
+                    result = await asyncio.wait_for(
+                        backend_generate(rt, model, payload, stop,
+                                         {"request_id": request_id, "tier": tier,
+                                          "remaining_ms": deadline.remaining_ms, "est_exec_ms": sched_est,
+                                          "traceparent": tracing.current_traceparent()}),
+                        timeout=max(0.001, deadline.remaining_s))
                 breaker.record_success()
             except asyncio.TimeoutError:
                 stop.set()
                 breaker.record_failure()
                 await _finalize_failure(outcome="TIMED_OUT", code="execution_deadline", **common)
                 raise _Terminated(err(504, "deadline_exceeded", request_id=request_id))
+            except BackendQueueFull:
+                breaker.release_probe()
+                await _finalize_failure(outcome="REJECTED", code="model_server_queue_full", **common)
+                raise _Terminated(err(503, "queue_full", headers={"Retry-After": "1"}, request_id=request_id))
+            except BackendQueueExpired:
+                breaker.release_probe()
+                await _finalize_failure(outcome="EXPIRED", code="model_server_queue_expired", **common)
+                raise _Terminated(err(504, "deadline_expired_in_queue", request_id=request_id))
             except BackendError as e:
                 breaker.record_failure()
                 await _finalize_failure(outcome="FAILED", code="backend_error", **common)
@@ -325,6 +362,10 @@ async def _admitted_path(rt, tl, deadline, contract, principal, payload, idempot
                       "deadline_met": e2e <= contract.deadline_ms}
 
         async def _complete(e2e=e2e, final_resp=final_resp):
+            with tracing.span("complete"):
+                return await _complete_inner(e2e, final_resp)
+
+        async def _complete_inner(e2e, final_resp):
             async with dbm.SessionLocal() as s:
                 return await ledger.complete(
                     s, request_id=request_id, tenant_id=principal.tenant_id, tier=tier, model=model,
@@ -363,5 +404,5 @@ async def _admitted_path(rt, tl, deadline, contract, principal, payload, idempot
     return response
 
 
-async def backend_generate(rt, model, payload, stop):
-    return await rt.backends[model].generate(payload.prompt, payload.max_tokens, stop)
+async def backend_generate(rt, model, payload, stop, ctx=None):
+    return await rt.backends[model].generate(payload.prompt, payload.max_tokens, stop, ctx)

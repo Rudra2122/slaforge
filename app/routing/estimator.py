@@ -29,7 +29,10 @@ def bucket(n_in: int, n_out: int) -> tuple[int, int]:
 
 class LatencyEstimator:
     def __init__(self, window_s: float, min_samples: int, refresh_s: float,
-                 cold_start: dict[str, float], clock=time.monotonic):
+                 cold_start: dict[str, float], clock=time.monotonic, prior=None):
+        # prior(model, n_in, n_out) -> ms | None : e.g. CompilerBench profile (app/routing/profiles.py).
+        # Used instead of the flat cold-start constant until a segment has min_samples.
+        self.prior = prior
         self.window_s = window_s
         self.min_samples = min_samples
         self.refresh_s = refresh_s
@@ -61,7 +64,8 @@ class LatencyEstimator:
         vals = sorted(v for _, v in obs) if obs else []
         n = len(vals)
         if n < self.min_samples:
-            p = self.cold[model]
+            pr = self.prior(model, n_in, n_out_requested) if self.prior else None
+            p = pr if pr is not None else self.cold[model]
         else:
             p = vals[min(n - 1, int(round(0.95 * (n - 1))))]
         self._cache[key] = (now, p, n)

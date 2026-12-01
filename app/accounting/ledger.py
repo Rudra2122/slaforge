@@ -86,8 +86,8 @@ class _SlowPath(Exception):
 _RESERVE_ONE_TRIP = text("""
 WITH ev AS (
     INSERT INTO request_events (request_id, tenant_id, idempotency_key, payload_hash, tier, model,
-        routing_reason, state, deadline_ms, received_at, admitted_at)
-    VALUES (:r, :t, :k, :h, :tier, :m, :rr, 'ADMITTED', :dl, :rcv, :adm)
+        routing_reason, state, deadline_ms, received_at, admitted_at, trace_id)
+    VALUES (:r, :t, :k, :h, :tier, :m, :rr, 'ADMITTED', :dl, :rcv, :adm, :tr)
     RETURNING request_id
 ), p AS (
     UPDATE tenant_billing_periods SET reserved_micros = reserved_micros + :amt
@@ -114,12 +114,12 @@ class Admitted:
 async def reserve(s: AsyncSession, *, request_id: str, tenant_id: str, amount_micros: int,
                   tier: str, model: str, routing_reason: str, deadline_ms: int,
                   idempotency_key: str | None, payload_digest: str,
-                  received_at: datetime, lease_seconds: float) -> Admitted:
+                  received_at: datetime, lease_seconds: float, trace_id: str | None = None) -> Admitted:
     now = datetime.now(timezone.utc)
     today = now.date()
     params = {"r": request_id, "t": tenant_id, "k": idempotency_key, "h": payload_digest, "tier": tier,
               "m": model, "rr": routing_reason, "dl": deadline_ms, "rcv": received_at, "adm": now,
-              "amt": amount_micros, "d": today, "x": now + timedelta(seconds=lease_seconds)}
+              "amt": amount_micros, "d": today, "x": now + timedelta(seconds=lease_seconds), "tr": trace_id}
     try:
         async with s.begin():
             pid = (await s.execute(_RESERVE_ONE_TRIP, params)).scalar_one_or_none()
@@ -187,6 +187,10 @@ async def mark(s: AsyncSession, request_id: str, src: str, dst: str, ts_col: str
 
 
 def _outbox(event_type: str, payload: dict) -> dict:
+    from app.telemetry.tracing import current_traceparent
+    tp = current_traceparent()
+    if tp:
+        payload = {**payload, "traceparent": tp.get("traceparent")}
     return {"e": str(uuid.uuid4()), "ty": event_type, "p": json.dumps(payload, default=str)}
 
 

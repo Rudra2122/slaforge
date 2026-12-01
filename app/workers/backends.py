@@ -32,6 +32,14 @@ class BackendError(Exception):
     pass
 
 
+class BackendQueueFull(Exception):
+    """Model server rejected: its bounded queue for this tier is full."""
+
+
+class BackendQueueExpired(Exception):
+    """Model server expired the request in its queue (deadline infeasible)."""
+
+
 @dataclass
 class GenResult:
     text: str
@@ -87,7 +95,7 @@ class NoopBackend:
         self.tokenizer = SimTokenizer()
         self._rng = random.Random(settings.sim_seed)
 
-    async def generate(self, prompt: str, max_tokens: int, stop: threading.Event) -> GenResult:
+    async def generate(self, prompt: str, max_tokens: int, stop: threading.Event, ctx: dict | None = None) -> GenResult:
         _maybe_fail(self.name, self._rng)
         return GenResult(text="", prompt_tokens=self.tokenizer.count(prompt),
                          completion_tokens=1, finish_reason="noop")
@@ -111,7 +119,7 @@ class SimulatedBackend:
         self.failure_rate = failure_rate
         self._rng = random.Random(seed)
 
-    async def generate(self, prompt: str, max_tokens: int, stop: threading.Event) -> GenResult:
+    async def generate(self, prompt: str, max_tokens: int, stop: threading.Event, ctx: dict | None = None) -> GenResult:
         f = FAULTS[self.name]
         _maybe_fail(self.name, self._rng)
         if self.failure_rate and self._rng.random() < self.failure_rate:
@@ -151,7 +159,7 @@ class RealBackend:
         self._tok = AutoTokenizer.from_pretrained(model_id)
         device = "mps" if torch.backends.mps.is_available() else ("cuda" if torch.cuda.is_available() else "cpu")
         dtype = torch.float16 if device != "cpu" else torch.float32
-        self._model = AutoModelForCausalLM.from_pretrained(model_id, torch_dtype=dtype).to(device).eval()
+        self._model = AutoModelForCausalLM.from_pretrained(model_id, dtype=dtype).to(device).eval()
         self._device = device
         self.load_seconds = time.perf_counter() - t0
         self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"gen-{name}")
@@ -194,12 +202,71 @@ class RealBackend:
         return GenResult(text=text, prompt_tokens=n_in, completion_tokens=len(gen_ids),
                          ttft_ms=ttft, finish_reason=finish)
 
-    async def generate(self, prompt: str, max_tokens: int, stop: threading.Event) -> GenResult:
+    async def generate(self, prompt: str, max_tokens: int, stop: threading.Event, ctx: dict | None = None) -> GenResult:
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(self._pool, self._generate_sync, prompt, max_tokens, stop)
 
 
+class RemoteBackend:
+    """Calls a dedicated model server (app/model_server.py). Token counting happens locally
+    with the same tokenizer the server uses (REAL: model tokenizer files only, no weights)."""
+
+    def __init__(self, name: str, url: str):
+        import httpx
+        self.name = name
+        self.url = url.rstrip("/")
+        self.mode = settings.backend_mode
+        self._client = httpx.AsyncClient(base_url=self.url, timeout=None,
+                                         limits=httpx.Limits(max_connections=512, max_keepalive_connections=128))
+        if settings.backend_mode == BackendMode.REAL:
+            from transformers import AutoTokenizer  # type: ignore
+            tok = AutoTokenizer.from_pretrained(settings.small_model_id if name == "small" else settings.large_model_id)
+            self.tokenizer = type("Tok", (), {"count": staticmethod(
+                lambda text: len(tok(text, add_special_tokens=True)["input_ids"]))})()
+        else:
+            self.tokenizer = SimTokenizer()
+
+    async def _cancel(self, request_id: str) -> None:
+        try:
+            await self._client.post(f"/cancel/{request_id}", timeout=1.0)
+        except Exception:  # noqa: BLE001 - best effort; server also enforces the deadline
+            pass
+
+    async def generate(self, prompt: str, max_tokens: int, stop: threading.Event, ctx: dict | None = None) -> GenResult:
+        ctx = ctx or {}
+        rid = ctx.get("request_id", "")
+        body = {"request_id": rid, "prompt": prompt, "max_tokens": max_tokens, "tier": ctx.get("tier", "standard"),
+                "deadline_ms": max(1.0, ctx.get("remaining_ms", 1000.0)), "est_exec_ms": ctx.get("est_exec_ms", 0.0)}
+        try:
+            r = await self._client.post("/generate", json=body, headers=ctx.get("traceparent") or {})
+        except asyncio.CancelledError:
+            stop.set()
+            asyncio.ensure_future(self._cancel(rid))  # propagate cancellation to the server
+            raise
+        except Exception as e:  # noqa: BLE001
+            raise BackendError(f"model server unreachable: {type(e).__name__}") from e
+        if r.status_code == 200:
+            d = r.json()
+            return GenResult(text=d["text"], prompt_tokens=d["prompt_tokens"],
+                             completion_tokens=d["completion_tokens"], ttft_ms=d.get("ttft_ms"),
+                             finish_reason=d.get("finish_reason", "stop"))
+        code = (r.json() or {}).get("error", "") if r.headers.get("content-type", "").startswith("application/json") else ""
+        if r.status_code == 503 and code == "queue_full":
+            raise BackendQueueFull(self.name)
+        if r.status_code == 504 and code == "deadline_expired_in_queue":
+            raise BackendQueueExpired(self.name)
+        if r.status_code == 504:
+            raise asyncio.TimeoutError()
+        raise BackendError(f"model server {r.status_code}: {code}")
+
+    async def aclose(self) -> None:
+        await self._client.aclose()
+
+
 def build_backend(name: str):
+    url = settings.model_server_small_url if name == "small" else settings.model_server_large_url
+    if url:
+        return RemoteBackend(name, url)
     mode = settings.backend_mode
     if mode == BackendMode.NOOP:
         return NoopBackend(name)
