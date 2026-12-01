@@ -67,16 +67,21 @@ class Slot:
 
 
 class ModelScheduler:
-    def __init__(self, name: str, slots: int, reserved_realtime: int, queue_capacity: int):
+    def __init__(self, name: str, slots: int, reserved_realtime: int, queue_capacity: int, fifo: bool = False):
         if reserved_realtime >= slots:
             raise ValueError("reserved_realtime must be < slots")
+        # fifo=True is an ABLATION baseline: every tier shares one FIFO queue, nothing reserved.
+        self.fifo = fifo
+        if fifo:
+            reserved_realtime = 0
         self.name = name
         self.slots = slots
         self.reserved = reserved_realtime
         self.capacity = queue_capacity
         self.running = 0
         self.running_nonrt = 0
-        self.queues: dict[str, deque[Job]] = {"realtime": deque(), "standard": deque(), "batch": deque()}
+        self.queues: dict[str, deque[Job]] = {"realtime": deque(), "standard": deque(), "batch": deque(),
+                                              "fifo": deque()}
         self.deficit = {"standard": 0.0, "batch": 0.0}
         self._drr_order = deque(["standard", "batch"])
         self._turn_fresh = True
@@ -94,12 +99,16 @@ class ModelScheduler:
 
     def queued_work_ahead_ms(self, tier: str) -> float:
         """Estimated work that will be served before a new job of `tier`."""
+        if self.fifo:
+            return sum(j.est_exec_ms for j in self.queues["fifo"])
         tiers = ["realtime"] if tier == "realtime" else ["realtime", "standard", "batch"]
         return sum(j.est_exec_ms for t in tiers for j in self.queues[t])
 
     def _can_run(self, tier: str) -> bool:
         if self.running >= self.slots:
             return False
+        if tier == "fifo":
+            return True
         if tier != "realtime" and self.running_nonrt >= self.slots - self.reserved:
             return False
         return True
@@ -108,9 +117,13 @@ class ModelScheduler:
     async def acquire(self, tier: str, deadline: Deadline, est_exec_ms: float) -> Slot:
         if self.closed:
             raise SchedulerClosed(self.name)
+        if self.fifo:
+            tier = "fifo"
         q = self.queues[tier]
         # fast path: nothing of equal/higher priority waiting and capacity free
         ahead = self.depth("realtime") if tier == "realtime" else self.depth()
+        if self.fifo:
+            ahead = self.depth("fifo")
         if ahead == 0 and self._can_run(tier):
             if deadline.remaining_ms < est_exec_ms:
                 raise Expired("infeasible_at_admission")
@@ -173,6 +186,11 @@ class ModelScheduler:
         return True
 
     def _dispatch(self) -> None:
+        if self.fifo:
+            fq = self.queues["fifo"]
+            while fq and self._can_run("fifo"):
+                self._grant(fq.popleft())
+            return
         # 1) realtime strict priority
         rq = self.queues["realtime"]
         while rq and self._can_run("realtime"):

@@ -133,3 +133,15 @@ async def test_release_idempotent():
     slot.release()
     slot.release()
     assert s.running == 0
+
+
+async def test_fifo_ablation_has_no_priority():
+    s = ModelScheduler("m", slots=1, reserved_realtime=0, queue_capacity=100, fifo=True)
+    log = []
+    first = asyncio.create_task(hold(s, "batch", 10_000, 1, 0.02, log, "b0"))
+    await asyncio.sleep(0.001)
+    waiters = [asyncio.create_task(hold(s, "batch", 10_000, 1, 0, log, f"b{i}")) for i in range(1, 4)]
+    await asyncio.sleep(0.001)
+    rt = asyncio.create_task(hold(s, "realtime", 10_000, 1, 0, log, "rt"))
+    await asyncio.gather(first, rt, *waiters)
+    assert log[-1] == "rt"

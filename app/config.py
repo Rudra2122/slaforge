@@ -63,7 +63,10 @@ class Settings(BaseSettings):
     large_slots: int = 4
     realtime_reserved_slots: int = 2  # per model, only realtime may use these
     queue_capacity_per_tier: int = 64
-    global_max_inflight: int = 256  # cluster-wide admitted-but-unfinished cap (Redis)
+    global_max_inflight: int = 256
+    # 'tiered' = reserved realtime slots + strict realtime priority + DRR(standard, batch)
+    # 'fifo'   = one shared FIFO queue, no reservation (ablation baseline ONLY)
+    scheduler_policy: str = Field("tiered", pattern="^(tiered|fifo)$")  # cluster-wide admitted-but-unfinished cap (Redis)
 
     # Simulation parameters — CONFIGURATION, not measurements.
     sim_small_prefill_ms_per_tok: float = 0.05

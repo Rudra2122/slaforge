@@ -37,10 +37,10 @@ def build(redis) -> Runtime:
     backends = {m: build_backend(m) for m in MODELS}
     schedulers = {
         "small": ModelScheduler("small", settings.small_slots, settings.realtime_reserved_slots,
-                                settings.queue_capacity_per_tier),
+                                settings.queue_capacity_per_tier, fifo=settings.scheduler_policy == "fifo"),
         "large": ModelScheduler("large", settings.large_slots,
                                 min(settings.realtime_reserved_slots, settings.large_slots - 1),
-                                settings.queue_capacity_per_tier),
+                                settings.queue_capacity_per_tier, fifo=settings.scheduler_policy == "fifo"),
     }
     breakers = {m: CircuitBreaker(m, settings.breaker_failure_threshold, settings.breaker_window_s,
                                   settings.breaker_open_s, settings.breaker_half_open_probes) for m in MODELS}
