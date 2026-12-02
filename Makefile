@@ -13,7 +13,7 @@ worker:
 	python -m app.persistence
 
 test:          ## needs postgres + redis (docker compose up -d postgres redis) and DB slaforge_test
-	pytest tests -q --timeout 300
+	python -m pytest tests -q --timeout 300
 
 bench-smoke:
 	python benchmarks/run_bench.py --target v2 --label smoke --rate realtime=20 --rate standard=50 --rate batch=30 --duration 20
