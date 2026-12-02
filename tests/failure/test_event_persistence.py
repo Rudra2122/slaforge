@@ -158,3 +158,39 @@ async def test_reconciler_in_worker_loop_expires_abandoned(client, make_tenant):
     c = await W.consume_once("c", block_ms=10)
     assert c["inserted"] == 1
     assert await scalar("SELECT outcome FROM request_analytics") == "EXPIRED"
+
+
+async def test_worker_loop_reconciles_even_when_stream_reads_fail(client, make_tenant, monkeypatch):
+    """Soak finding: a failing consume step starved the reconciler (single try-block, tick
+    advanced only on success). Steps are now isolated and reconcile is time-based."""
+    import asyncio
+    from datetime import datetime, timezone
+    from app.accounting import ledger
+    tid, _ = await make_tenant()
+    async with dbm.SessionLocal() as s:
+        await ledger.reserve(s, request_id="orphan", tenant_id=tid, amount_micros=10, tier="standard",
+                             model="small", routing_reason="x", deadline_ms=1, idempotency_key=None,
+                             payload_digest="h", received_at=datetime.now(timezone.utc), lease_seconds=-1)
+
+    async def broken(*a, **k):
+        raise TimeoutError("Timeout reading from redis")
+    monkeypatch.setattr(W, "consume_once", broken)
+    monkeypatch.setattr(W.redis_client, "rebind_blocking", lambda ms: None)
+    stop = asyncio.Event()
+    task = asyncio.create_task(W.run(stop, block_ms=50, reconcile_every_s=0.05))
+    for _ in range(100):
+        await asyncio.sleep(0.05)
+        if await scalar("SELECT state FROM request_events WHERE request_id='orphan'") == "EXPIRED":
+            break
+    stop.set()
+    await asyncio.wait_for(task, 10)
+    assert await scalar("SELECT state FROM request_events WHERE request_id='orphan'") == "EXPIRED"
+
+
+async def test_blocking_read_socket_timeout_exceeds_block():
+    from app import redis_client as rc
+    old = rc.redis
+    rc.rebind_blocking(500)
+    assert rc.redis.connection_pool.connection_kwargs["socket_timeout"] > 0.5
+    await rc.redis.aclose()
+    rc.redis = old

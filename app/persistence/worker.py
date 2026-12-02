@@ -186,30 +186,49 @@ async def update_gauges() -> None:
         pass
 
 
-async def run(stop: asyncio.Event) -> None:
+async def _step(name: str, coro) -> bool:
+    """Each loop step fails independently. The 30-min soak found that one failing step
+    (stream reads) inside a single try-block silently stopped the reconciler too."""
+    try:
+        await coro
+        return True
+    except Exception as e:  # noqa: BLE001 — keep the loop alive; counted + logged per step
+        M.DEP_ERRORS.labels("persistence", f"{name}:{type(e).__name__}"[:40]).inc()
+        log(logger, logging.WARNING, "persistence step error", step=name, error=f"{type(e).__name__}: {e}")
+        return False
+
+
+async def _reconcile() -> None:
+    async with dbm.SessionLocal() as s:
+        await reconcile_expired(s)
+
+
+async def run(stop: asyncio.Event, block_ms: int = 500, reconcile_every_s: float = 2.0) -> None:
     consumer = f"{socket.gethostname()}-{os.getpid()}"
     from app.telemetry.resources import ResourceSampler
     sampler = asyncio.create_task(ResourceSampler("persistence", engine=dbm.engine).run())
-    await ensure_group()
+    # Blocking XREADGROUP needs a socket timeout LONGER than the block time. The shared client
+    # uses a 0.5 s socket timeout, equal to the 500 ms block: 3,073 TimeoutErrors in the soak.
+    redis_client.rebind_blocking(block_ms)
+    await _step("ensure_group", ensure_group())
     log(logger, logging.INFO, "persistence worker started", consumer=consumer)
-    tick = 0
-    backoff = 0.1
+    loop = asyncio.get_running_loop()
+    last_reconcile = last_recover = 0.0
+    failures = 0
     while not stop.is_set():
-        try:
-            await publish_outbox()
-            await consume_once(consumer, block_ms=500)
-            if tick % 10 == 0:
-                await recover_pending(consumer)
-                async with dbm.SessionLocal() as s:
-                    await reconcile_expired(s)
-                await update_gauges()
-            tick += 1
-            backoff = 0.1
-        except (RedisError, OSError, Exception) as e:  # noqa: BLE001 — keep the loop alive, bounded backoff
-            M.DEP_ERRORS.labels("persistence", type(e).__name__[:40]).inc()
-            log(logger, logging.WARNING, "persistence loop error", error=f"{type(e).__name__}: {e}")
-            await asyncio.sleep(backoff)
-            backoff = min(5.0, backoff * 2)
+        ok = await _step("publish", publish_outbox())
+        ok &= await _step("consume", consume_once(consumer, block_ms=block_ms))
+        now = loop.time()
+        if now - last_reconcile >= reconcile_every_s:      # time-based, independent of other steps
+            ok &= await _step("reconcile", _reconcile())
+            last_reconcile = now
+        if now - last_recover >= 5.0:
+            ok &= await _step("recover_pending", recover_pending(consumer))
+            await _step("gauges", update_gauges())
+            last_recover = now
+        failures = 0 if ok else failures + 1
+        if failures:
+            await asyncio.sleep(min(5.0, 0.1 * 2 ** min(failures, 6)))
     sampler.cancel()
     log(logger, logging.INFO, "persistence worker stopped")
 

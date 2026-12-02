@@ -20,7 +20,7 @@ import sqlalchemy as sa
 FIELDS = ["t_s", "api_rss_mb", "api_cpu_s", "api_procs", "persistence_rss_mb", "postgres_rss_mb", "redis_rss_mb",
           "model_rss_mb", "pg_connections", "outbox_backlog", "active_reservations", "nonterminal_requests",
           "completed_total", "stream_pending", "db_size_mb", "host_cpu", "host_mem_avail_mb", "temp_c",
-          "soc_power_w", "thermal_pressure"]
+          "soc_power_w", "thermal_pressure", "pg_lock_waits", "pg_io_waits", "wal_sync_ms_total", "wal_syncs"]
 
 
 def _group(p: psutil.Process) -> str | None:
@@ -97,6 +97,16 @@ class Monitor:
                     "SELECT count(*) FROM request_events WHERE state IN ('ADMITTED','QUEUED','RUNNING')")).scalar()
                 row["completed_total"] = c.execute(sa.text(
                     "SELECT count(*) FROM request_ledger")).scalar()
+                w = dict(c.execute(sa.text(
+                    "SELECT coalesce(wait_event_type,'none'), count(*) FROM pg_stat_activity "
+                    "WHERE state='active' AND pid <> pg_backend_pid() GROUP BY 1")).all())
+                row["pg_lock_waits"] = w.get("Lock", 0)
+                row["pg_io_waits"] = w.get("IO", 0)
+                try:  # needs track_wal_io_timing=on (Postgres 14+; column names per PG16)
+                    ws = c.execute(sa.text("SELECT wal_sync_time, wal_sync FROM pg_stat_wal")).one()
+                    row["wal_sync_ms_total"], row["wal_syncs"] = round(float(ws[0]), 1), int(ws[1])
+                except Exception:  # noqa: BLE001
+                    pass
                 row["db_size_mb"] = round(c.execute(sa.text("SELECT pg_database_size(current_database())")).scalar() / 2**20, 1)
         except Exception:  # noqa: BLE001
             pass
