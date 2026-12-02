@@ -107,6 +107,8 @@ def main() -> None:
     ap.add_argument("--pg", default="postgresql://slaforge:slaforge@localhost:5432")
     ap.add_argument("--redis", default="redis://localhost:6379/3")
     ap.add_argument("--out-root", default=os.path.join(ROOT, "results"))
+    ap.add_argument("--kill-worker-at", type=float, default=0,
+                    help="v2: SIGKILL one API worker process this many seconds into the load (crash drill)")
     ap.add_argument("--monitor", type=float, default=0, help="seconds between resource samples (0=off)")
     ap.add_argument("--model-servers", action="store_true", help="v2: run small/large in separate model-server processes")
     ap.add_argument("--power", action="store_true", help="macOS: sample powermetrics during the load phase "
@@ -200,6 +202,21 @@ def main() -> None:
             mon = Monitor(env["ALEMBIC_DATABASE_URL"], a.redis.replace("/3", "/3"), os.path.join(out, "timeseries.csv"),
                           interval=a.monitor, power=collector).start()
         t_load0 = time.monotonic() + 0.5  # openloop starts its schedule 0.5 s after launch
+        killer = None
+        if a.kill_worker_at and a.target == "v2":
+            import threading
+
+            def _kill():
+                import psutil
+                master = psutil.Process(procs[0].pid)
+                kids = master.children()
+                if kids:
+                    victim = kids[0]
+                    victim.kill()  # SIGKILL: no shutdown hook, no terminal writes, in-flight work abandoned
+                    json.dump({"killed_pid": victim.pid, "at_s": a.kill_worker_at, "workers_before": len(kids)},
+                              open(os.path.join(out, "crash_drill.json"), "w"))
+            killer = threading.Timer(a.kill_worker_at + 0.5, _kill)
+            killer.start()
         subprocess.run(cmd, check=True, cwd=ROOT, env=dict(os.environ, PYTHONPATH=ROOT),
                        stdout=open(os.path.join(out, "loadgen.log"), "w"), stderr=subprocess.STDOUT)
         t_load1 = t_load0 + a.duration
@@ -229,7 +246,7 @@ def main() -> None:
         recon = {}
         if a.target == "v2":
             # let the persistence worker drain, then cross-check every source of truth
-            end = time.time() + 60
+            end = time.time() + (120 if a.kill_worker_at else 60)
             import sqlalchemy as sa
             eng = sa.create_engine(env["ALEMBIC_DATABASE_URL"])
             while time.time() < end:
@@ -237,7 +254,10 @@ def main() -> None:
                     backlog = c.execute(sa.text("SELECT count(*) FROM outbox_events WHERE published_at IS NULL")).scalar()
                     terminal = c.execute(sa.text("SELECT count(*) FROM request_events")).scalar()
                     analytics = c.execute(sa.text("SELECT count(*) FROM request_analytics")).scalar()
-                if backlog == 0 and analytics >= terminal:
+                with eng.connect() as c:
+                    nonterm = c.execute(sa.text(
+                        "SELECT count(*) FROM request_events WHERE state IN ('ADMITTED','QUEUED','RUNNING')")).scalar()
+                if backlog == 0 and analytics >= terminal and nonterm == 0:
                     break
                 time.sleep(0.5)
             with eng.connect() as c:
@@ -268,8 +288,10 @@ def main() -> None:
                     "db_completed == prometheus_completed": db.get("COMPLETED", 0) == prom_completed,
                     "db_completed == ledger_rows": db.get("COMPLETED", 0) == ledger_rows,
                     "analytics_rows == terminal_rows": analytics == sum(db.values()),
-                    "prometheus_received == client_offered - conn_errors":
-                        prom_received == client_offered - client_conn_err,
+                    # a connection error may happen before OR after the server received the request
+                    # (e.g. the worker was SIGKILLed mid-request), so received is a range, not a point
+                    "client_offered - conn_errors <= prometheus_received <= client_offered":
+                        client_offered - client_conn_err <= prom_received <= client_offered,
                     "no_nonterminal_requests": all(k not in db for k in ("ADMITTED", "QUEUED", "RUNNING")),
                     "ledger_ok": rep.get("ok", False),
                 },

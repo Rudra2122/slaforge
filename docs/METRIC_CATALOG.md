@@ -27,4 +27,21 @@ Rules: units in seconds; labels are closed enums only (`tier`∈3, `model`∈{sm
 
 **Cardinality:** V1's `INFERENCE_LATENCY{tenant_id, model_used}` with 9 buckets is `tenants × 2 × 12` series and grows with every tenant; plus free-text routing reasons like `standard_small_p95_37ms_within_budget`. V2's largest family (`e2e_latency_seconds`) is `3 tiers × 7 outcomes × 23` ≤ 483 series regardless of tenant count.
 
-**Not implemented:** hardware power/thermal as Prometheus metrics (collected per benchmark run into `power.json` instead), OpenTelemetry traces, histogram-vs-raw percentile error measurement.
+### Runtime and hardware (app/telemetry/resources.py, app/telemetry/power_exporter.py)
+| Metric | Type | Labels | Question | Source |
+|---|---|---|---|---|
+| `slaforge_process_rss_bytes` | gauge (livesum) | role | memory growth / leaks per process role | psutil, every 5 s in every process |
+| `slaforge_process_cpu_seconds_total` | counter | role | where CPU goes (api vs persistence vs model server) | psutil |
+| `slaforge_process_open_fds` | gauge | role | socket/file leaks | psutil |
+| `slaforge_db_pool_checked_out` | gauge (livesum) | role | pool saturation (V1's 500s) | SQLAlchemy pool |
+| `slaforge_host_cpu_utilization`, `_memory_available_bytes`, `_temperature_celsius` | gauge | — | host headroom; temperature where the OS exposes sensors | psutil |
+| `slaforge_soc_power_watts` | gauge | component ∈ cpu/gpu/ane/combined | SoC power (Apple Silicon) | `sudo python -m app.telemetry.power_exporter` (powermetrics); separate root process |
+| `slaforge_thermal_pressure` | gauge (one-hot) | level | thermal state | same |
+| `slaforge_power_sample_age_seconds` | gauge | — | is power telemetry fresh? | same |
+
+`role` ∈ {api, persistence, model_small, model_large}. The power exporter is verified only on synthetic samples here; it has not run on an M3.
+
+### Traces (app/telemetry/tracing.py)
+Spans `inference → route/admission/reserve/queue/exec/complete`, `model.generate` in the model server (W3C `traceparent` header), `persist.apply` in the persistence worker (traceparent carried in the outbox event). `request_events.trace_id` links a row to its trace. Tail sampling keeps every error trace, every trace slower than `OTEL_SLOW_MS`, and `OTEL_SAMPLE_RATIO` of the rest. Prompts, outputs and keys are never span attributes (tested).
+
+**Not implemented:** histogram-vs-raw percentile error measurement.

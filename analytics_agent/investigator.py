@@ -112,9 +112,11 @@ def investigate(base: str, cand: str, question: str = "", regress_threshold: flo
             rel = m[k]["rel"]
             if rel is not None and rel > regress_threshold:
                 regressed.append((tier, k, m[k]["a"], m[k]["b"], rel))
-        gp = m["success_rps"]["rel"]
-        if gp is not None and gp < -0.05:
-            regressed.append((tier, "success_rps", m["success_rps"]["a"], m["success_rps"]["b"], gp))
+        # goodput only counts as a regression relative to what was OFFERED (a Poisson seed
+        # change alone moves success_rps; eval v1 false positive)
+        sr = m["success_rate"]
+        if sr["a"] and sr["b"] is not None and (sr["a"] - sr["b"]) > 0.01:
+            regressed.append((tier, "success_rate", sr["a"], sr["b"], (sr["b"] - sr["a"]) / sr["a"]))
     for tier, k, a, b, rel in regressed:
         r.findings.append(Finding("OBSERVED", "regression", f"{tier} {k} changed from {a:.2f} to {b:.2f} ({rel:+.1%}).",
                                   ["E-compare"], {"tier": tier, "metric": k, "a": a, "b": b, "rel": rel}))
@@ -145,12 +147,30 @@ def investigate(base: str, cand: str, question: str = "", regress_threshold: flo
              (res_early["candidate"] or {}).get("api_procs", {}).get("mean"))
     ranked = sorted(deltas.items(), key=lambda kv: -kv[1])
     top_stage, top_delta = ranked[0]
+    base_server_ms = sum(sa.values())
+    if total < max(1.0, 0.05 * base_server_ms):
+        # materiality: sub-millisecond stage drift is run-to-run noise (eval v1 false positive)
+        r.findings.append(Finding("INSUFFICIENT_EVIDENCE", "within_noise",
+                                  f"Server-side stage means changed by only {total:.3f} ms in total (< max(1 ms, 5% of "
+                                  f"{base_server_ms:.2f} ms)); the client-side change is within run-to-run noise or "
+                                  "outside the server.", ["E-stages", "E-compare"]))
+        r.status = "within_noise"
+        return r
     for s, d in ranked:
         if d > 0:
             r.findings.append(Finding("OBSERVED", "stage_delta", f"Stage '{s}' mean went from {sa[s]:.3f} ms to "
                                       f"{sb[s]:.3f} ms ({d:+.3f} ms, {d / total:.0%} of the server-side increase).",
                                       ["E-stages"], {"stage": s, "a": sa[s], "b": sb[s], "delta": d, "share": d / total}))
     category, text_ = STAGE_HYPOTHESIS[top_stage]
+    cfg0 = T.config_diff(base, cand)
+    offered0 = cmp_["tiers"].get("ALL", {}).get("offered_rps", {})
+    if (offered0.get("rel") is not None and abs(offered0["rel"]) > 0.10
+            and not relevant_cfg(cfg0, category)):
+        # Workload changed: per-request stage means depend on the request MIX (e.g. more batch
+        # requests with longer outputs raise mean exec without any model change). eval v1 failure.
+        category, text_ = "overload", (f"Offered load changed {offered0['rel']:+.0%} ({offered0['a']:.1f} -> "
+                                       f"{offered0['b']:.1f} rps); stage means shifted with the request mix, not with "
+                                       "a component getting slower")
     if procs[0] and procs[1] and procs[1] < procs[0] * 0.75:
         # Fewer worker processes slow EVERY stage (each event loop does more work), so the
         # largest stage delta is not the cause; process count evidence takes precedence.
