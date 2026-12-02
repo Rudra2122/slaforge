@@ -16,7 +16,7 @@ sandbox doesn't have**, plus a few design limits.
 | V0 baseline (1) | `v0-reconstructed` tag | The original V0 isn't in any history; the reconstruction can't recover the historical 44 req/s run. |
 
 ## Guarantees with stated limits
-- **Revocation:** immediate in the common case. Worst case is `AUTH_CACHE_TTL_S` (30 s) because of a cache-repopulation race; `STRICT_REVOCATION=true` removes it.
+- **Revocation:** immediate, including under the stale-write-back race (versioned cache, see CONSISTENCY_MODEL). The only remaining window: if Redis is unreachable *at the moment of rotation*, entries already cached can live up to `AUTH_CACHE_TTL_S` (30 s). `STRICT_REVOCATION=true` removes the cache entirely.
 - **Analytics** is at-least-once with idempotent apply, not exactly-once. A Redis crash (`kill -9`) can lose ≈1 s of stream entries with `appendfsync everysec`. A graceful restart lost nothing in the drill, and outcomes are always in Postgres.
 - **Postgres RPO** = time since the last `pg_dump` (no WAL archiving on this single node). Restore was drilled and verified (ledger hash identical), but only at a small size.
 - **Admission state** lives in Redis and isn't durable; losing it refills every bucket (drilled).

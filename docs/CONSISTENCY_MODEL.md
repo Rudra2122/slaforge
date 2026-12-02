@@ -42,7 +42,13 @@ An earlier V2 draft locked the period first in `reserve()`; concurrent requests 
 Starlette runs `@app.middleware("http")` handlers inside an anyio cancel scope. anyio cancellation is level-triggered: after a client disconnect, *every* subsequent `await` in that scope raises again. "Catch `CancelledError`, then `await` the DB write" therefore silently skipped the write and left requests `ADMITTED` (1 in 25 runs). Terminal writes now run in tracked background tasks that outlive the scope and are drained at shutdown. Validated 0/40 failures across cancellation at 10 lifecycle points.
 
 ## Revocation
-Rotation/revocation/deactivation commit in Postgres, then delete that tenant's cached auth digests. A concurrent cache miss that read the DB *before* the commit can re-populate a stale entry after the delete; worst-case propagation is therefore `AUTH_CACHE_TTL_S` (30 s default). `STRICT_REVOCATION=true` bypasses the cache (one indexed query per request).
+Rotation/revocation/deactivation bump `tenants_v2.credential_version` in Postgres (`RETURNING` the new value), then after commit raise `{sf}:credver:<tenant>` in Redis to that value (monotonic max, Lua) and delete the tenant's cached digests.
+
+A cache hit is accepted only if the entry's `credential_version` equals the current `credver`, checked in the same Lua call as the GET (still one round trip). A missing `credver` counts as a miss.
+
+**Race this closes (found on the M3 by `test_self_rotation_during_concurrent_requests`):** a request misses the cache and reads the principal from Postgres just *before* the rotation commits, the rotation invalidates, and then the stale request writes the old, still-valid principal back. Previously the old key kept working for up to the TTL. Now the written-back entry carries the old version and is ignored, and because `credver` only ever moves forward, the stale writer cannot lower it. `test_stale_cache_write_back_after_rotation_is_rejected` replays the race deterministically.
+
+Remaining window: Redis unreachable during the rotation's invalidation → existing entries live until TTL (30 s). `STRICT_REVOCATION=true` bypasses the cache (one indexed query per request).
 
 ## RPO / RTO (single node, docker-compose — **not highly available**)
 | Store | RPO | RTO | Basis |

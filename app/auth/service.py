@@ -83,6 +83,41 @@ async def _from_db(d: str) -> Principal | None:
                      max_tokens_per_request=r["max_tokens_per_request"], max_concurrent=r["max_concurrent"])
 
 
+CREDVER_PREFIX = "{sf}:credver:"
+
+# A cache entry is only valid if its credential_version equals the tenant's CURRENT version,
+# checked atomically with the read (one round trip). This closes the race found on the M3:
+# a request that read Postgres just BEFORE a rotation committed could write the old (still
+# valid) principal back into the cache AFTER invalidation, keeping a revoked key alive for
+# up to the TTL. A stale write-back now carries an old version and is ignored.
+_LUA_GET = """
+local v = redis.call('GET', KEYS[1])
+if not v then return false end
+local p = cjson.decode(v)
+local cur = redis.call('GET', ARGV[1] .. p['tenant_id'])
+if (not cur) or tonumber(cur) ~= tonumber(p['credential_version']) then return false end
+return v
+"""
+# credver only ever moves forward: max(existing, new). A stale reader can never lower it.
+_LUA_BUMP = """
+local cur = tonumber(redis.call('GET', KEYS[1]) or '0')
+local new = tonumber(ARGV[1])
+if new > cur then redis.call('SET', KEYS[1], new) return new end
+return cur
+"""
+
+
+async def _cache_get(r, d: str) -> str | None:
+    return await r.eval(_LUA_GET, 1, CACHE_PREFIX + d, CREDVER_PREFIX)
+
+
+async def _cache_put(r, d: str, p: Principal) -> None:
+    await r.eval(_LUA_BUMP, 1, CREDVER_PREFIX + p.tenant_id, p.credential_version)
+    await r.set(CACHE_PREFIX + d, json.dumps(asdict(p)), ex=settings.auth_cache_ttl_s)
+    await r.sadd(f"{{sf}}:authkeys:{p.tenant_id}", d)
+    await r.expire(f"{{sf}}:authkeys:{p.tenant_id}", settings.auth_cache_ttl_s * 4)
+
+
 async def authenticate(api_key: str) -> Principal:
     if not api_key or len(api_key) > 200:
         raise AuthError("invalid")
@@ -90,7 +125,7 @@ async def authenticate(api_key: str) -> Principal:
     r = redis_client.get_redis()
     if not settings.strict_revocation:
         try:
-            cached = await r.get(CACHE_PREFIX + d)
+            cached = await _cache_get(r, d)
         except (RedisError, OSError):
             cached = None  # cache is an optimisation; fall through to the authoritative store
         if cached:
@@ -103,9 +138,7 @@ async def authenticate(api_key: str) -> Principal:
         raise AuthError("invalid")
     if not settings.strict_revocation:
         try:
-            await r.set(CACHE_PREFIX + d, json.dumps(asdict(p)), ex=settings.auth_cache_ttl_s)
-            await r.sadd(f"{{sf}}:authkeys:{p.tenant_id}", d)
-            await r.expire(f"{{sf}}:authkeys:{p.tenant_id}", settings.auth_cache_ttl_s * 4)
+            await _cache_put(r, d, p)
         except (RedisError, OSError):
             pass
     if not p.active:
@@ -113,14 +146,19 @@ async def authenticate(api_key: str) -> Principal:
     return p
 
 
-async def invalidate_tenant(tenant_id: str) -> None:
-    """Call AFTER the DB commit that revoked/rotated/deactivated."""
+async def invalidate_tenant(tenant_id: str, new_credential_version: int | None = None) -> None:
+    """Call AFTER the DB commit that revoked/rotated/deactivated, with the new version.
+    Bumping the version makes every older cache entry (including ones written back later by
+    in-flight stale readers) invalid. If Redis is unreachable here, stale entries can live
+    until their TTL (documented; STRICT_REVOCATION=true removes the cache)."""
     r = redis_client.get_redis()
     try:
+        if new_credential_version is not None:
+            await r.eval(_LUA_BUMP, 1, CREDVER_PREFIX + tenant_id, new_credential_version)
         idx = f"{{sf}}:authkeys:{tenant_id}"
         ds = await r.smembers(idx)
         if ds:
             await r.delete(*[CACHE_PREFIX + d for d in ds])
         await r.delete(idx)
     except (RedisError, OSError):
-        pass  # bounded by TTL; documented
+        pass

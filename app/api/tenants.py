@@ -76,9 +76,9 @@ async def _rotate(tenant_id: str) -> KeyRotated:
             WHERE tenant_id=:t AND revoked_at IS NULL RETURNING id"""), {"t": tenant_id})).scalars().all()
         await s.execute(text("INSERT INTO api_keys (id, tenant_id, key_digest, key_prefix) VALUES (:i,:t,:d,:p)"),
                         {"i": kid, "t": tenant_id, "d": digest(new_key), "p": display_prefix(new_key)})
-        await s.execute(text("""UPDATE tenants_v2 SET credential_version = credential_version + 1,
-            updated_at=now() WHERE id=:t"""), {"t": tenant_id})
-    await invalidate_tenant(tenant_id)  # after commit
+        ver = (await s.execute(text("""UPDATE tenants_v2 SET credential_version = credential_version + 1,
+            updated_at=now() WHERE id=:t RETURNING credential_version"""), {"t": tenant_id})).scalar_one()
+    await invalidate_tenant(tenant_id, ver)  # after commit
     return KeyRotated(api_key=new_key, key_id=kid, revoked_key_ids=list(revoked))
 
 
@@ -124,11 +124,11 @@ async def admin_rotate(tenant_id: str):
 @admin.post("/tenants/{tenant_id}/deactivate", response_model=TenantView)
 async def admin_deactivate(tenant_id: str):
     async with dbm.SessionLocal() as s, s.begin():
-        r = await s.execute(text("""UPDATE tenants_v2 SET is_active=false, credential_version=credential_version+1,
-            updated_at=now() WHERE id=:t"""), {"t": tenant_id})
-        if r.rowcount != 1:
+        ver = (await s.execute(text("""UPDATE tenants_v2 SET is_active=false, credential_version=credential_version+1,
+            updated_at=now() WHERE id=:t RETURNING credential_version"""), {"t": tenant_id})).scalar_one_or_none()
+        if ver is None:
             raise err(404, "tenant_not_found")
-    await invalidate_tenant(tenant_id)
+    await invalidate_tenant(tenant_id, ver)
     return await _view(tenant_id)
 
 
@@ -139,8 +139,9 @@ async def admin_revoke_key(key_id: str):
             RETURNING tenant_id"""), {"k": key_id})).scalar_one_or_none()
         if t is None:
             raise err(404, "key_not_found_or_already_revoked")
-        await s.execute(text("UPDATE tenants_v2 SET credential_version=credential_version+1 WHERE id=:t"), {"t": t})
-    await invalidate_tenant(t)
+        ver = (await s.execute(text("UPDATE tenants_v2 SET credential_version=credential_version+1 WHERE id=:t "
+                                    "RETURNING credential_version"), {"t": t})).scalar_one()
+    await invalidate_tenant(t, ver)
     return {"revoked": key_id}
 
 

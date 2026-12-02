@@ -20,7 +20,7 @@ An item is ✅ only if a test **exists and was executed** against real Postgres 
 | Invalid / non-finite budget values | ✅ | `::test_invalid_tenant_configuration`, `::test_tenant_budget_rejects_nonfinite` |
 | Credential rotation during concurrent requests | ✅ | `::test_self_rotation_during_concurrent_requests` (no 5xx; old key dead after) |
 | Auth cache hit issues zero DB queries | ✅ | `::test_auth_cache_hit_does_zero_db_queries` |
-| Revocation propagation bound | 🟡 | immediate via explicit invalidation (tested); worst case = `AUTH_CACHE_TTL_S` on a race between a concurrent cache miss and the invalidation — **not** tested, argued in CONSISTENCY_MODEL.md |
+| Revocation is immediate, incl. stale cache write-back race | ✅ | `::test_stale_cache_write_back_after_rotation_is_rejected` (deterministic replay), `::test_self_rotation_during_concurrent_requests` (30/30 repeats). Redis-down-during-rotation still bounded by TTL. |
 
 ## Admission and scheduling
 | Scenario | Status | Test |

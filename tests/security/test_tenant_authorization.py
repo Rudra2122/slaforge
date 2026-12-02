@@ -110,3 +110,17 @@ async def test_strict_revocation_mode_bypasses_cache(client, make_tenant, monkey
     await infer(client, key)
     await infer(client, key)
     assert service.DB_LOOKUPS["n"] == before + 2
+
+
+async def test_stale_cache_write_back_after_rotation_is_rejected(client, make_tenant):
+    """Deterministic replay of the race seen on the M3: a reader fetched the principal from
+    Postgres BEFORE rotation committed and writes it into the cache AFTER invalidation."""
+    from app.auth import service
+    from app.auth.keys import digest
+    tid, key = await make_tenant()
+    stale = await service._from_db(digest(key))                    # 1. read before rotation
+    rot = await client.post(f"/admin/tenants/{tid}/keys/rotate", headers=ADMIN)   # 2. rotate + invalidate
+    assert rot.status_code == 200
+    await service._cache_put(redis_client.get_redis(), digest(key), stale)          # 3. stale write-back
+    assert (await infer(client, key)).status_code == 401                          # 4. old key still dead
+    assert (await infer(client, rot.json()["api_key"])).status_code == 200
