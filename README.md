@@ -4,7 +4,7 @@ A multi-tenant inference gateway I built to learn what it actually takes to give
 
 This is V2. V1 claimed more than it could prove. I rebuilt it, wrote tests against real Postgres and Redis, and every number below comes from an artifact in `results/`.
 
-> **Honest scope:** all V2 measurements so far use a `noop` or `simulated` model backend on a 2-vCPU Linux sandbox, with the load generator on the same box. There are no real-model, power or thermal results yet. See [REMAINING_LIMITATIONS](docs/REMAINING_LIMITATIONS.md).
+> **Honest scope:** every number here was measured on a 2-vCPU Linux sandbox, with the load generator on the same box. The real-model path runs end to end with a real tokenizer and a tiny random-weight model (Hugging Face downloads were blocked), so there are **no Qwen-on-M3 latency, quality, power or thermal numbers yet**. The tooling for all of them is built and tested; [RUN_ON_M3](docs/RUN_ON_M3.md) has the commands. See also [REMAINING_LIMITATIONS](docs/REMAINING_LIMITATIONS.md).
 
 ---
 
@@ -88,6 +88,23 @@ Isolation isn't free: batch throughput drops, because a reserved slot sits idle 
 
 Details and the full limitation → fix → evidence table: [ENGINEERING_EVOLUTION](docs/ENGINEERING_EVOLUTION.md). Failure scenarios and their tests: [FAILURE_VALIDATION](docs/FAILURE_VALIDATION.md).
 
+## Round 2: closing the gaps
+
+| What | How it works | Evidence |
+|---|---|---|
+| **Separate model servers** | `python -m app.model_server --model small` loads the model once and owns the per-model scheduler (realtime reservation, DRR, deadlines). API workers are stateless; cancellation is propagated with `POST /cancel` | 5 integration tests: loaded once, cancel stops generation, realtime still served under a batch flood |
+| **Real-model path** | `BACKEND_MODE=real` bills from actual input/generated token IDs (BOS counted, early EOS billed as generated) | 10 tests with a real trained BPE tokenizer + tiny HF Llama, including API → model server → ledger |
+| **Tracing** | OpenTelemetry spans for every stage; `traceparent` flows to the model server and, through the outbox, to the persistence worker; tail sampling keeps all errors and slow traces | `test_tracing.py`; `request_events.trace_id` links rows to traces |
+| **Router hysteresis + CompilerBench priors** | No flapping at the deadline boundary (31 switches → 1). Cold-start estimates come from CompilerBench's `runs/llm/<id>/results.json`; mismatched hardware or backend is refused | unit tests against CompilerBench's exact schema |
+| **DB at scale** | EXPLAIN ANALYZE at 100k / 1M / 10M rows. My first index (BRIN) made things *slower*; the b-tree took the SLO query from 514 → 4.9 ms at 10M | `results/db_scale/` |
+| **Histogram accuracy** | V2 buckets estimate p95 within 10%; V1's buckets on the same data were off by +454% | `results/histogram_error/` |
+| **Crash + DR drills** | SIGKILL an API worker mid-load: its in-flight requests become `EXPIRED`, charged $0, ledger reconciles. `pg_dump` → drop → restore: identical ledger hash, API serves on the restored DB. Redis flush and restart survived | `results/crash_drill/`, `results/restore_drill/` |
+| **30-min soak** | Separated architecture with resource sampling every 5 s; verdict on RSS, backlog and reservation growth | `results/soak/` |
+| **Investigation console** | `/console`: latency percentiles over time, queue/exec/overhead split, outcomes, freshness, request lookup with trace id, CSV export, run comparison | `test_analytics_console.py` |
+| **AI performance investigator** | Typed read-only tools do all the math; findings are classed OBSERVED / POSSIBLE / CONFIRMED (only for single-variable comparisons) / INSUFFICIENT; logs are untrusted; optional LLM narration is rejected if it invents numbers | 9 real injected-fault runs + 3 derived scenarios. **First eval 9/11**; fixed two real flaws; **held-out set 11/11** |
+| **Quality eval** | 50 fixed items (QA, summarization, JSON, executed code, math), paired-bootstrap decision rule, human review sheet | scorers tested; pipeline run; real scores need the M3 |
+| **Power / thermal** | powermetrics → Prometheus exporter, J/request, thermal verdict that must beat competing explanations | synthetic-data tests only |
+
 ## Run it
 
 ```bash
@@ -102,7 +119,7 @@ curl -X POST localhost:8000/v2/inference -H "X-API-Key: <key shown once>" -H 'Id
      -H 'content-type: application/json' -d '{"prompt":"hello","max_tokens":32}'
 ```
 
-Tests (needs PG + Redis and a `slaforge_test` database): `make test` → 130 tests, no mocks for Redis atomicity or Postgres transactions.
+Tests (needs PG + Redis and a `slaforge_test` database): `make test` → 178 tests, no mocks for Redis atomicity or Postgres transactions.
 
 Benchmarks: `make bench-smoke`, or `benchmarks/experiments.sh A|R|B|C|D`. Each run writes an immutable `results/<run_id>/` with a manifest (commit, hardware fingerprint, deps, config, checksums). Compare runs with `make gate BASE=… CAND=…`.
 

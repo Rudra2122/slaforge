@@ -1,27 +1,31 @@
 # Remaining limitations (honest list)
 
-"Fail-proof" is not a property any distributed system has. This is what V2 does **not** guarantee or has **not** validated.
+No distributed system is "fail-proof". This lists what V2 does **not** guarantee and what has **not** been measured.
+Everything in the plan is now implemented and tested; the gaps below are about **evidence that needs hardware this
+sandbox doesn't have**, plus a few design limits.
 
-## Not implemented
-- **Real inference measurements.** `RealBackend` (HF transformers, actual token IDs, stop-on-cancel, TTFT) is written but has never run: no model weights in the test environment. Token-accounting tests on real tokenizers (code, multilingual, special tokens, early EOS) are not done.
-- **Model quality evaluation.** The router prefers the large model by configuration, not by measured quality. Experiment C measures deadlines and goodput only.
-- **Separate model-serving processes.** Each API process has its own scheduler and (in REAL mode) would load its own model copy. With real models, run `API_WORKERS=1` or build the gateway/model-server split.
-- **OpenTelemetry tracing.** Per-request stage timestamps in Postgres + structured logs instead.
-- **AI performance investigator** (plan item 40): not built.
-- **Dashboard investigation console**: Grafana dashboard updated to the new metrics; no drill-down app.
-- **CompilerBench profile import** (item 37): not built.
-- **Soak / thermal / sustained runs**: not run. Longest run is 40 s.
-- **Power telemetry on the M3**: collector and integrator exist and are unit-tested on a *synthetic* plist; never run on real hardware.
+## Implemented, but measured only in the Linux sandbox (needs the M3 — see RUN_ON_M3.md)
+| Item | What exists | What's missing |
+|---|---|---|
+| Real models (3, 16, 17) | `RealBackend` + separate model server, exercised end-to-end with a **real trained BPE tokenizer and a tiny random-weight Llama** (billing from actual token IDs, early EOS, cancellation, context limits) | Latency/throughput of real Qwen 0.5B/1.5B. Hugging Face downloads are blocked in the sandbox. |
+| Quality eval (18) | 50-item suite, deterministic scorers, paired-bootstrap decision rule, human review sheet; pipeline run against real-mode model servers | Real scores. The tiny fixture scores 0 by design. No human review done yet. |
+| Power (35) | powermetrics collector, energy integrator, Prometheus exporter, `--power` in the harness | Any real power sample. Parsed only against **synthetic** plists. |
+| Thermal (36) | windowed analysis with competing-explanation checks; plugged into the investigator | Real thermal data. Tested on **synthetic** series. |
+| CompilerBench priors (37) | reads CompilerBench's real `results.json` schema, refuses other hardware/backends | A real CompilerBench LLM run on the M3 (tested on a schema-exact **synthetic** fixture). |
+| Soak (33) | 30-min soak on the separated architecture with resource monitoring and a stability verdict | 2–4 h soak, and any soak with real models. |
+| V0 baseline (1) | `v0-reconstructed` tag | The original V0 isn't in any history; the reconstruction can't recover the historical 44 req/s run. |
 
 ## Guarantees with stated limits
-- **Revocation** is immediate in the common case; worst case is `AUTH_CACHE_TTL_S` (30 s) because of a cache-repopulation race. Use `STRICT_REVOCATION=true` if that's unacceptable.
-- **Analytics** is at-least-once/idempotent, not exactly-once. A Redis crash can lose ≈1 s of already-published stream entries (AOF everysec); outcomes remain in `request_events`.
-- **Admission state** (Redis) is not durable; a Redis restart refills every bucket.
-- **Circuit breakers are per process**; with W workers it takes up to W×threshold failures to open them all.
-- **Router latency estimates are per process** and segmented coarsely (4×4 buckets); no hysteresis.
-- **`completion_not_persisted`**: inference ran but wasn't billed. The idempotency key stays "in progress" until the lease expires (deadline + 30 s).
-- **Single node**: one Postgres, one Redis. Not highly available; no backup *restore* drill performed.
-- **Cost of durability**: V2 does two Postgres transactions per request. In experiment A, V2-noop has higher latency than V1 at every load point measured (see BENCHMARK_RESULTS.md). That is the price of not losing records or money, and it is reported, not hidden.
+- **Revocation:** immediate in the common case. Worst case is `AUTH_CACHE_TTL_S` (30 s) because of a cache-repopulation race; `STRICT_REVOCATION=true` removes it.
+- **Analytics** is at-least-once with idempotent apply, not exactly-once. A Redis crash (`kill -9`) can lose ≈1 s of stream entries with `appendfsync everysec`. A graceful restart lost nothing in the drill, and outcomes are always in Postgres.
+- **Postgres RPO** = time since the last `pg_dump` (no WAL archiving on this single node). Restore was drilled and verified (ledger hash identical), but only at a small size.
+- **Admission state** lives in Redis and isn't durable; losing it refills every bucket (drilled).
+- **Circuit breakers** are per process.
+- **The investigator** was evaluated on 11 labelled scenarios. Eval v1 scored 9/11; the two failures were fixed and a **held-out** regenerated set scored 11/11. Its rules know the incident types it was designed for; an unseen failure mode will most likely come back POSSIBLE or INSUFFICIENT, not wrong-but-confident, but that's not proven. LLM narration is optional and was not run (no API key here); the number/over-claim validator is unit-tested.
+- **Full reconciliation audit** is O(n): ≈5.7 s at 10M rows. Run it hourly; the per-window check (36 ms at 10M) is what runs often.
+- **Single node.** Not highly available.
+- **Durability costs capacity:** on the 2-vCPU sandbox V2 sustains ~200 rps vs V1's ~300 rps (experiment A).
+- **Tracing** exporters: `console`, `memory`, `otlp`. Only `memory` (tests) and `none` were exercised.
 
-## Not validated (see FAILURE_VALIDATION.md for the full table)
-Redis process kill/restart, SIGKILL of a real Gunicorn worker mid-request, Postgres restore from backup, disk-full, histogram percentile error vs raw, real-model cancellation latency.
+## Fault-injection knobs
+`FAULT_REDIS_DELAY_MS` and `FAULT_DB_DELAY_MS` exist only to evaluate the investigator. They default to 0, and they show up in run config diffs if set.

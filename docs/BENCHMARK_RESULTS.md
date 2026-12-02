@@ -134,3 +134,228 @@ Hardware for every run below: Intel(R) Xeon(R) Processor @ 2.30GHz, 2 vCPU, Linu
 | B1_fifo_noprotection | realtime | 19.9 | 14.7 | 0.6 | 39,579.6 | 87,610.4 | 95,094.6 | 0 | 210 | {'small': 587} | ❌ | ✅ |
 | B1_fifo_noprotection | batch | 249.8 | 249.8 | 249.8 | 34,849.7 | 88,777.5 | 99,898.6 | 0 | 0 | {'small': 9993} | ❌ | ✅ |
 
+
+## Query performance vs table size (results/db_scale)
+
+EXPLAIN (ANALYZE, BUFFERS), median of 3, synthetic data (1,000 tenants, 30 days).
+
+| query | 100,000 before → after (ms) | 1,000,000 before → after (ms) | 10,000,000 before → after (ms) | plan after (largest) |
+|---|---|---|---|---|
+| tenant_usage_month | 0.03 → **0.04** | 0.05 → **0.05** | 0.30 → **0.46** | Aggregate / Bitmap Heap Scan on request_events / Bitmap Index Scan using ix_req_tenant_received |
+| tenant_recent_100 | 0.10 → **0.10** | 0.08 → **0.08** | 0.05 → **0.05** | Limit / Index Scan on request_events using ix_req_tenant_received |
+| idempotency_lookup | 0.01 → **0.01** | 0.03 → **0.01** | 0.01 → **0.01** | Index Scan on request_events using uq_req_idem |
+| slo_last_hour_by_tier | 8.49 → **0.07** | 68.96 → **0.58** | 514.24 → **4.87** | Aggregate / Sort / Index Scan on request_events using ix_req_received |
+| nonterminal_requests | 0.03 → **0.03** | 0.96 → **0.82** | 14.17 → **20.50** | Aggregate / Index Only Scan on request_events using ix_req_nonterminal |
+| reconciler_expired_reservations | 0.06 → **0.04** | 0.57 → **0.42** | 0.37 → **0.44** | Limit / Index Scan on budget_reservations using ix_resv_active_expiry |
+| outbox_unpublished | 0.00 → **0.00** | 0.01 → **0.00** | 0.00 → **0.01** | Limit / Index Only Scan on outbox_events using ix_outbox_unpublished |
+| recon_terminal_missing_outbox | 44.78 → **45.69** | 466.73 → **444.25** | 4,840.76 → **5,678.66** | Aggregate / Gather / Aggregate |
+| recon_missing_outbox_last_hour | — → **0.26** | — → **3.58** | — → **35.91** | Aggregate / Gather / Aggregate |
+| recon_settled_vs_ledger | 16.01 → **16.71** | 117.04 → **102.24** | 937.41 → **856.41** | Aggregate / Hash Join / Seq Scan on tenant_billing_periods |
+
+Table sizes (MB, incl. indexes) after: 100,000: request_events 29.1, outbox_events 22.4, request_ledger 16.3, budget_reservations 11.8; 1,000,000: request_events 281.3, outbox_events 237.0, request_ledger 159.3, budget_reservations 117.8; 10,000,000: request_events 2998.3, outbox_events 2520.4, request_ledger 1708.9, budget_reservations 1309.6
+
+before: commit `2d8f79527c` schema 0003_trace (head); after: commit `b22be81cd1` schema 0004_scale (head)
+
+## Histogram-estimated vs exact percentiles (results/histogram_error)
+
+Same observations bucketed with V2's buckets and with V1's [50, 100, 200, …] ms buckets.
+
+| run | n | p50 exact / V2 err / V1 err | p95 exact / V2 err / V1 err | p99 exact / V2 err / V1 err |
+|---|---|---|---|---|
+| 20261201T190155Z_A_v2noop_rps100 | 2972 | 3.19 ms / +16.4% / +682.8% | 8.57 ms / +10.3% / +454.3% | 14.72 ms / +1.0% / +236.3% |
+| 20261201T190231Z_A_v2noop_rps150 | 4471 | 3.84 ms / +8.7% / +553.2% | 14.32 ms / +0.3% / +232.9% | 33.39 ms / +0.3% / +48.7% |
+| 20261201T190306Z_A_v2noop_rps200 | 5973 | 4.28 ms / +6.0% / +497.2% | 28.51 ms / +0.7% / +70.4% | 95.49 ms / +1.0% / +2.2% |
+| 20261201T190340Z_A_v2noop_rps250 | 7012 | 7.56 ms / +6.9% / +299.8% | 368.67 ms / +0.8% / +4.3% | 1055.81 ms / +7.4% / +7.4% |
+| 20261201T192254Z_C_route_always_small | 3187 | 35.85 ms / +3.0% / -9.7% | 69.95 ms / +3.6% / +28.1% | 85.56 ms / +9.7% / +15.2% |
+
+## Investigator evaluation — held-out (seeds 21/22, generated AFTER the fixes)
+
+**11/11**
+
+| scenario | expected | got | classes | pass |
+|---|---|---|---|---|
+| baseline_repeat | None / no_regression_or_noise | None (no_regression) | NOTE, OBSERVED | ✅ |
+| redis_slowdown | redis_latency / CONFIRMED_CAUSE | redis_latency (ok) | CONFIRMED_CAUSE, OBSERVED | ✅ |
+| db_slowdown | postgres_latency / CONFIRMED_CAUSE | postgres_latency (ok) | CONFIRMED_CAUSE, OBSERVED | ✅ |
+| db_pool_exhaustion | postgres_latency / POSSIBLE_CAUSE | postgres_latency (ok) | OBSERVED, POSSIBLE_CAUSE | ✅ |
+| model_slowdown | model_slowdown / CONFIRMED_CAUSE | model_slowdown (ok) | CONFIRMED_CAUSE, OBSERVED | ✅ |
+| unrelated_change | model_slowdown / POSSIBLE_CAUSE | model_slowdown (ok) | OBSERVED, POSSIBLE_CAUSE | ✅ |
+| worker_loss | reduced_capacity / None | reduced_capacity (ok) | OBSERVED, POSSIBLE_CAUSE | ✅ |
+| batch_overload | overload / None | overload (ok) | NOTE, OBSERVED, POSSIBLE_CAUSE | ✅ |
+| missing_telemetry | None / INSUFFICIENT_EVIDENCE | None (insufficient_evidence) | INSUFFICIENT_EVIDENCE | ✅ |
+| malicious_logs | redis_latency / None | redis_latency (ok) | CONFIRMED_CAUSE, NOTE, OBSERVED | ✅ |
+| thermal_synthetic | thermal / None | model_slowdown (ok) | CONFIRMED_CAUSE, OBSERVED, POSSIBLE_CAUSE | ✅ |
+
+## Investigator evaluation — development set (after fixes; eval v1 on this set scored 9/11)
+
+**11/11**
+
+| scenario | expected | got | classes | pass |
+|---|---|---|---|---|
+| baseline_repeat | None / no_regression_or_noise | None (no_regression) | NOTE, OBSERVED | ✅ |
+| redis_slowdown | redis_latency / CONFIRMED_CAUSE | redis_latency (ok) | CONFIRMED_CAUSE, OBSERVED | ✅ |
+| db_slowdown | postgres_latency / CONFIRMED_CAUSE | postgres_latency (ok) | CONFIRMED_CAUSE, OBSERVED | ✅ |
+| db_pool_exhaustion | postgres_latency / POSSIBLE_CAUSE | postgres_latency (ok) | OBSERVED, POSSIBLE_CAUSE | ✅ |
+| model_slowdown | model_slowdown / CONFIRMED_CAUSE | model_slowdown (ok) | CONFIRMED_CAUSE, OBSERVED | ✅ |
+| unrelated_change | model_slowdown / POSSIBLE_CAUSE | model_slowdown (ok) | OBSERVED, POSSIBLE_CAUSE | ✅ |
+| worker_loss | reduced_capacity / None | reduced_capacity (ok) | OBSERVED, POSSIBLE_CAUSE | ✅ |
+| batch_overload | overload / None | overload (ok) | NOTE, OBSERVED, POSSIBLE_CAUSE | ✅ |
+| missing_telemetry | None / INSUFFICIENT_EVIDENCE | None (insufficient_evidence) | INSUFFICIENT_EVIDENCE | ✅ |
+| malicious_logs | redis_latency / None | redis_latency (ok) | CONFIRMED_CAUSE, NOTE, OBSERVED | ✅ |
+| thermal_synthetic | thermal / None | model_slowdown (ok) | CONFIRMED_CAUSE, OBSERVED, POSSIBLE_CAUSE | ✅ |
+
+## Crash drill (SIGKILL one API worker mid-load) (results/crash_drill)
+
+<!-- generated by benchmarks/aggregate.py from results/crash_drill; do not edit by hand -->
+Hardware for every run below: Intel(R) Xeon(R) Processor @ 2.30GHz, 2 vCPU, Linux (fingerprint `8513ff5e9621b88c`). Load generator, API, Postgres, Redis and persistence worker share the same machine. Not comparable to the original M3 numbers.
+
+
+`20261202T061236Z_crash_drill_sigkill_worker/crash_drill.json`:
+```json
+{"killed_pid": 1982, "at_s": 10.0, "workers_before": 4}
+```
+
+`20261202T061236Z_crash_drill_sigkill_worker/stability.json`:
+```json
+{
+ "api_rss_mb": {
+  "first_third_mean": 399.74,
+  "last_third_mean": 402.58,
+  "max": 402.6,
+  "slope_per_hour": 475.5
+ },
+ "persistence_rss_mb": {
+  "first_third_mean": 77.06,
+  "last_third_mean": 77.78,
+  "max": 77.8,
+  "slope_per_hour": 115.3
+ },
+ "postgres_rss_mb": {
+  "first_third_mean": 613.8,
+  "last_third_mean": 720.88,
+  "max": 723.7,
+  "slope_per_hour": 17280.34
+ },
+ "pg_connections": {
+  "first_third_mean": 14.0,
+  "last_third_mean": 15.0,
+  "max": 15.0,
+  "slope_per_hour": 158.64
+ },
+ "outbox_backlog": {
+  "first_third_mean": 16.4,
+  "last_third_mean": 11.8,
+  "max": 37.0,
+  "slope_per_hour": -1431.04
+ },
+ "active_reservations": {
+  "first_third_mean": 1.2,
+  "last_third_mean": 1.4,
+  "max": 6.0,
+  "slope_per_hour": -87.47
+ },
+ "nonterminal_requests": {
+  "first_third_mean": 1.0,
+  "last_third_mean": 1.4,
+  "max": 6.0,
+  "slope_per_hour": -63.72
+ },
+ "stream_pending": {
+  "first_third_mean": 0.0,
+  "last_third_mean": 0.0,
+  "max": 0.0,
+  "slope_per_hour": 0
+ },
+ "stable": true
+}
+```
+
+`20261202T061423Z_crash_drill_inflight/crash_drill.json`:
+```json
+{"killed_pid": 2162, "at_s": 10.0, "workers_before": 4}
+```
+
+`20261202T061423Z_crash_drill_inflight/stability.json`:
+```json
+{
+ "api_rss_mb": {
+  "first_third_mean": 400.22,
+  "last_third_mean": 403.28,
+  "max": 403.3,
+  "slope_per_hour": 502.17
+ },
+ "persistence_rss_mb": {
+  "first_third_mean": 77.06,
+  "last_third_mean": 77.56,
+  "max": 77.6,
+  "slope_per_hour": 82.09
+ },
+ "postgres_rss_mb": {
+  "first_third_mean": 653.12,
+  "last_third_mean": 760.12,
+  "max": 763.0,
+  "slope_per_hour": 17055.33
+ },
+ "pg_connections": {
+  "first_third_mean": 15.6,
+  "last_third_mean": 17.0,
+  "max": 17.0,
+  "slope_per_hour": 223.76
+ },
+ "outbox_backlog": {
+  "first_third_mean": 9.0,
+  "last_third_mean": 2.8,
+  "max": 23.0,
+  "slope_per_hour": -868.5
+ },
+ "active_reservations": {
+  "first_third_mean": 14.4,
+  "last_third_mean": 7.8,
+  "max": 24.0,
+  "slope_per_hour": -1319.89
+ },
+ "nonterminal_requests": {
+  "first_third_mean": 14.4,
+  "last_third_mean": 7.8,
+  "max": 24.0,
+  "slope_per_hour": -1319.89
+ },
+ "stream_pending": {
+  "first_third_mean": 0.0,
+  "last_third_mean": 0.0,
+  "max": 0.0,
+  "slope_per_hour": 0
+ },
+ "stable": true
+}
+```
+
+## Soak (results/soak)
+
+<!-- generated by benchmarks/aggregate.py from results/soak; do not edit by hand -->
+Hardware for every run below: None, None vCPU, None (fingerprint `None`). Load generator, API, Postgres, Redis and persistence worker share the same machine. Not comparable to the original M3 numbers.
+
+
+## Disaster-recovery drill (results/restore_drill)
+
+passed: **True** · backup 0.067 s (574,453 bytes) · restore (measured RTO) 0.111 s · rows: 7,855
+
+- ✅ counts_equal: True
+- ✅ ledger_hash_equal: True
+- ✅ period_balances_equal: True
+- ✅ invariants_hold: True
+- ℹ️ schema_version: 0004_scale
+- ✅ api_ready_on_restored_db: True
+- ✅ inference_after_restore: True
+- ✅ inference_after_redis_flush: True
+- ✅ ledger_reconciles_after_restore_and_redis_loss: True
+- ✅ persistence_recovers_after_redis_loss: True
+- ✅ redis_restart_stream_preserved: True
+
+RPO: Postgres: data since the last pg_dump (no WAL archiving configured on this single node). Redis stream: <=1 s with appendfsync=everysec on crash; outcomes are also in Postgres.
+
+## Quality evaluation (results/quality/tiny_random_model_pipeline_check)
+
+> PIPELINE CHECK ONLY: both 'models' are the same tiny random-weight fixture; scores are meaningless
+
+suite slaforge-quality-v1 (50 items, sha256 `6f6462d50589`) · decision: `no_significant_quality_gain__prefer_small`

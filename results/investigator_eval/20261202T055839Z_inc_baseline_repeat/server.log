@@ -1,0 +1,46 @@
+[2026-12-01 23:58:40 -0600] [810] [INFO] Starting gunicorn 27.0.1
+[2026-12-01 23:58:40 -0600] [810] [INFO] Listening at: http://127.0.0.1:8100 (810)
+[2026-12-01 23:58:40 -0600] [810] [INFO] Using worker: uvicorn.workers.UvicornWorker
+[2026-12-01 23:58:40 -0600] [812] [INFO] Booting worker with pid: 812
+[2026-12-01 23:58:40 -0600] [813] [INFO] Booting worker with pid: 813
+[2026-12-01 23:58:41 -0600] [814] [INFO] Booting worker with pid: 814
+[2026-12-01 23:58:41 -0600] [815] [INFO] Booting worker with pid: 815
+[2026-12-01 23:58:41 -0600] [810] [INFO] Control socket listening at /root/.gunicorn/gunicorn.ctl
+[2026-12-01 23:58:42 -0600] [812] [INFO] Started server process [812]
+[2026-12-01 23:58:42 -0600] [812] [INFO] Waiting for application startup.
+[2026-12-01 23:58:42 -0600] [812] [INFO] Application startup complete.
+[2026-12-01 23:58:42 -0600] [813] [INFO] Started server process [813]
+[2026-12-01 23:58:42 -0600] [813] [INFO] Waiting for application startup.
+[2026-12-01 23:58:42 -0600] [813] [INFO] Application startup complete.
+[2026-12-01 23:58:42 -0600] [815] [INFO] Started server process [815]
+[2026-12-01 23:58:42 -0600] [815] [INFO] Waiting for application startup.
+[2026-12-01 23:58:42 -0600] [815] [INFO] Application startup complete.
+[2026-12-01 23:58:42 -0600] [814] [INFO] Started server process [814]
+[2026-12-01 23:58:42 -0600] [814] [INFO] Waiting for application startup.
+[2026-12-01 23:58:42 -0600] [814] [INFO] Application startup complete.
+[2026-12-01 23:59:19 -0600] [810] [INFO] Handling signal: term
+[2026-12-01 23:59:19 -0600] [813] [INFO] Shutting down
+[2026-12-01 23:59:19 -0600] [813] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-01 23:59:19 -0600] [814] [INFO] Shutting down
+[2026-12-01 23:59:19 -0600] [814] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-01 23:59:19 -0600] [812] [INFO] Shutting down
+[2026-12-01 23:59:19 -0600] [812] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-01 23:59:19 -0600] [815] [INFO] Shutting down
+[2026-12-01 23:59:19 -0600] [815] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-01 23:59:19 -0600] [813] [INFO] Waiting for application shutdown.
+[2026-12-01 23:59:19 -0600] [813] [INFO] Application shutdown complete.
+[2026-12-01 23:59:19 -0600] [813] [INFO] Finished server process [813]
+[2026-12-01 23:59:19 -0600] [814] [INFO] Waiting for application shutdown.
+[2026-12-01 23:59:19 -0600] [812] [INFO] Waiting for application shutdown.
+[2026-12-01 23:59:19 -0600] [814] [INFO] Application shutdown complete.
+[2026-12-01 23:59:19 -0600] [814] [INFO] Finished server process [814]
+[2026-12-01 23:59:19 -0600] [812] [INFO] Application shutdown complete.
+[2026-12-01 23:59:19 -0600] [812] [INFO] Finished server process [812]
+[2026-12-01 23:59:19 -0600] [815] [INFO] Waiting for application shutdown.
+[2026-12-01 23:59:19 -0600] [815] [INFO] Application shutdown complete.
+[2026-12-01 23:59:19 -0600] [815] [INFO] Finished server process [815]
+[2026-12-01 23:59:19 -0600] [810] [INFO] Worker (pid:812) was sent SIGTERM!
+[2026-12-01 23:59:19 -0600] [810] [INFO] Worker (pid:813) was sent SIGTERM!
+[2026-12-01 23:59:19 -0600] [810] [INFO] Worker (pid:814) was sent SIGTERM!
+[2026-12-01 23:59:19 -0600] [810] [INFO] Worker (pid:815) was sent SIGTERM!
+[2026-12-01 23:59:19 -0600] [810] [INFO] Shutting down: Master

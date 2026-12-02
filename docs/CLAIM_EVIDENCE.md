@@ -26,5 +26,9 @@ Rule: if a claim isn't in the right-hand column with an artifact, it doesn't go 
 | Ran a routing ablation; my adaptive router showed no advantage over a static policy, so I made the simpler policy the default and kept adaptive routing for failover | experiment C |
 | Under overload V1 returned HTTP 500s; V2 returned none and its ledger still reconciled | experiment D |
 
+| Built an evidence-grounded performance investigator; scored 11/11 on a held-out set of real injected incidents after a first evaluation (9/11) exposed two flaws I fixed | `results/investigator_eval*`, `analytics_agent/` |
+| Validated crash recovery with real SIGKILLs and a backup/restore drill (identical ledger hash after restore) | `results/crash_drill/`, `results/restore_drill/` |
+| Measured query plans at 10M rows; a b-tree index took the SLO query from 514 ms to 4.9 ms, after a BRIN attempt measurably made it worse | `results/db_scale/` |
+
 ## Not claimable yet
-Real-model latency/tokens, model quality, power/energy per request, thermal behaviour, soak stability, HA.
+Real-model (Qwen) latency, model quality scores, power/energy per request, thermal behaviour, multi-hour soak, HA. Run RUN_ON_M3.md first.

@@ -1,0 +1,51 @@
+{
+ "api_rss_mb": {
+  "first_third_mean": 400.6,
+  "last_third_mean": 401.78,
+  "max": 401.8,
+  "slope_per_hour": 197.24
+ },
+ "persistence_rss_mb": {
+  "first_third_mean": 77.52,
+  "last_third_mean": 77.9,
+  "max": 77.9,
+  "slope_per_hour": 64.55
+ },
+ "postgres_rss_mb": {
+  "first_third_mean": 987.38,
+  "last_third_mean": 1336.44,
+  "max": 1344.7,
+  "slope_per_hour": 57634.1
+ },
+ "pg_connections": {
+  "first_third_mean": 24.0,
+  "last_third_mean": 26.0,
+  "max": 26.0,
+  "slope_per_hour": 368.43
+ },
+ "outbox_backlog": {
+  "first_third_mean": 39.8,
+  "last_third_mean": 19.6,
+  "max": 82.0,
+  "slope_per_hour": -3643.56
+ },
+ "active_reservations": {
+  "first_third_mean": 8.8,
+  "last_third_mean": 1.6,
+  "max": 11.0,
+  "slope_per_hour": -1024.14
+ },
+ "nonterminal_requests": {
+  "first_third_mean": 9.2,
+  "last_third_mean": 1.6,
+  "max": 13.0,
+  "slope_per_hour": -1082.09
+ },
+ "stream_pending": {
+  "first_third_mean": 0.0,
+  "last_third_mean": 0.0,
+  "max": 70.0,
+  "slope_per_hour": -559.86
+ },
+ "stable": true
+}

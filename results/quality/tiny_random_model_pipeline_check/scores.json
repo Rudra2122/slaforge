@@ -1,0 +1,58 @@
+{
+ "suite": "slaforge-quality-v1",
+ "suite_sha256": "6f6462d505896b3918c56ae9bf3ea39c1335d14fc8475af1dec479b8309be19d",
+ "items": 50,
+ "models": {
+  "small": {
+   "model": "small",
+   "loaded": true,
+   "mode": "real"
+  },
+  "large": {
+   "model": "large",
+   "loaded": true,
+   "mode": "real"
+  }
+ },
+ "note": "PIPELINE CHECK ONLY: both 'models' are the same tiny random-weight fixture; scores are meaningless",
+ "summary": {
+  "small": {
+   "overall": 0.0,
+   "by_family": {
+    "qa": 0.0,
+    "summarization": 0.0,
+    "structured": 0.0,
+    "code": 0.0,
+    "reasoning": 0.0
+   },
+   "latency_p50_ms": 41.56866999983322,
+   "latency_p95_ms": 61.309162000043216,
+   "tokens": 7295,
+   "cost_micros": 1459,
+   "errors": 0
+  },
+  "large": {
+   "overall": 0.0,
+   "by_family": {
+    "qa": 0.0,
+    "summarization": 0.0,
+    "structured": 0.0,
+    "code": 0.0,
+    "reasoning": 0.0
+   },
+   "latency_p50_ms": 40.993096999955014,
+   "latency_p95_ms": 47.51501099985944,
+   "tokens": 7295,
+   "cost_micros": 5836,
+   "errors": 0
+  }
+ },
+ "large_minus_small": {
+  "mean": 0.0,
+  "ci95": [
+   0.0,
+   0.0
+  ]
+ },
+ "decision": "no_significant_quality_gain__prefer_small"
+}

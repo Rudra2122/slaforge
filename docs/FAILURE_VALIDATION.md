@@ -63,9 +63,9 @@ An item is ✅ only if a test **exists and was executed** against real Postgres 
 | Malformed event → quarantine | ✅ | `::test_malformed_event_quarantined` |
 | Poison event → dead-letter after N deliveries | ✅ | `::test_poison_message_dead_lettered_after_max_deliveries` |
 | PostgreSQL unavailable → backlog retained | ✅ | `::test_db_failure_during_consume_leaves_events_pending` |
-| Redis restart (process kill) | ❌ | not tested; AOF `everysec` configured; analytics RPO ≈ 1 s documented |
-| Real SIGKILL of an API worker mid-request | 🟡 | simulated (reservation without completion → reconciler); no test kills a real gunicorn worker |
-| Backup **restore** drill | ❌ | not done |
+| Redis restart | ✅ | `benchmarks/restore_drill.py`: 1,000 stream entries survive SHUTDOWN + restart (AOF); full Redis FLUSH → API keeps serving, consumer group recreated (`results/restore_drill/`). `kill -9` loss window (≤1 s) is documented, not measured |
+| Real SIGKILL of an API worker mid-request | ✅ | `run_bench --kill-worker-at`: in-flight requests on the killed worker → EXPIRED (lease_expired), charge 0, reservations released, full reconciliation ✅ (`results/crash_drill/`) |
+| Backup **restore** drill | ✅ | pg_dump → DROP DATABASE → pg_restore; row counts, ledger sha256 and period balances identical; API serves + bills on the restored DB (`results/restore_drill/`) |
 
 ## Routing and inference
 | Scenario | Status | Test |
@@ -82,8 +82,8 @@ An item is ✅ only if a test **exists and was executed** against real Postgres 
 | Graceful shutdown | ✅ | `::test_graceful_shutdown_cancels_queued_and_settles` |
 | Readiness reflects dependency failure | ✅ | `::test_readiness_reports_dependency_failure` |
 | DB pool exhaustion → 503, not 500 | ✅ | `::test_db_pool_exhaustion_is_503_not_500` (regression for the one 500 seen in experiment A) |
-| Real-model tokenizer counts (code, multilingual, special tokens, EOS) | ❌ | `RealBackend` written; **not executed** — no model weights in the test environment |
-| Model quality evaluation | ❌ | not done; routing ablation measures deadline/goodput only |
+| Real-model tokenizer counts (code, multilingual, special tokens, EOS) | ✅ | `integration/test_real_backend.py`: real trained BPE tokenizer + tiny HF Llama; billing == token IDs incl. BOS; early EOS; cancellation; API→model server→ledger. Not yet with Qwen weights |
+| Model quality evaluation | 🟡 | harness + scorers tested (`unit/test_quality_scorers.py`), pipeline run against real-mode servers; real-model scores need the M3 |
 
 ## Telemetry and benchmarking
 | Scenario | Status | Test |
@@ -92,7 +92,11 @@ An item is ✅ only if a test **exists and was executed** against real Postgres 
 | Bounded label cardinality | ✅ | `integration/...::test_metrics_labels_are_bounded`, `unit/...::test_routing_reason_cardinality_is_bounded` |
 | Regression gate catches: latency regression, lower capacity, fast errors, missing/NaN data, corrupt CSV, low samples, incompatible baseline | ✅ | `performance/test_regression_gate.py` (11 tests) |
 | Generator-bottleneck detection | ✅ | `openloop.py` flags runs with dispatch-lag p99 ≥ 50 ms as invalid |
-| Power parser / integrator | 🟡 | `performance/test_power_parsing.py` on a **synthetic** plist; never run on an M3 |
-| Soak (2–4 h), thermal | ❌ | not run |
-| Histogram percentile vs raw error | ❌ | buckets redesigned; error not yet measured |
-| OpenTelemetry distributed tracing | ❌ | not implemented (stage timestamps + structured logs instead) |
+| Power parser / integrator / exporter | 🟡 | `performance/test_power_parsing.py` on a **synthetic** plist; never run on an M3 |
+| Soak | 🟡 | 30-min soak with model servers + monitor (`results/soak/`); 2–4 h not run |
+| Thermal | 🟡 | analysis + competing-explanation logic tested on synthetic series (`performance/test_thermal_analysis.py`); no real thermal data |
+| Histogram percentile vs raw error | ✅ | `results/histogram_error/`: V2 buckets p95 error ≤10%; V1 buckets on the same data +454% |
+| OpenTelemetry distributed tracing | ✅ | `performance/test_tracing.py`: span tree, tail sampling keeps errors, trace continues into the persistence worker, no prompt/key leakage |
+| Separate model-server process | ✅ | `integration/test_model_server.py`: loaded once, cancel propagates, server-side deadline, reserved realtime slot under batch flood, server down → controlled 502 |
+| Investigator labelled incidents | ✅ | `analytics_agent/evaluation/evaluate.py`: held-out 11/11 (Redis/DB slowdown, pool exhaustion, model slowdown, unrelated change, worker loss, batch overload, missing telemetry, prompt-injected logs, synthetic thermal, healthy repeat) |
+| Query scale (100k/1M/10M rows) | ✅ | `benchmarks/db_scale.py` → `results/db_scale/` |
