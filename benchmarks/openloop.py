@@ -191,8 +191,15 @@ def main() -> None:
     ap.add_argument("--timeout", type=float, default=30)
     ap.add_argument("--max-inflight", type=int, default=2000)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--max-tokens", action="append", default=[],
+                    help="tier=N override of tokens requested per tier (default realtime=64 standard=128 batch=256)")
     a = ap.parse_args()
     rates = {k: float(v) for k, v in (x.split("=") for x in a.rate)}
+    for x in a.max_tokens:
+        t, n = x.split("=")
+        if t not in MAX_TOKENS or int(n) < 1:
+            ap.error(f"bad --max-tokens {x}")
+        MAX_TOKENS[t] = int(n)
     keys = json.load(open(a.keys))
     os.makedirs(a.out, exist_ok=True)
     recs, gen = asyncio.run(run(a.host, a.path, keys, rates, a.duration, a.seed, not a.constant, a.timeout,
@@ -206,6 +213,7 @@ def main() -> None:
     gen["invalid_reason"] = "" if gen["valid"] else f"generator dispatch lag p99 {lag99:.1f} ms >= 50 ms"
     write_raw(recs, os.path.join(a.out, "raw_requests.csv.gz"))
     json.dump({"summary": summ, "generator": gen, "rates": rates, "seed": a.seed, "duration_s": a.duration,
+               "max_tokens": MAX_TOKENS,
                "arrival": "constant" if a.constant else "poisson"},
               open(os.path.join(a.out, "load_summary.json"), "w"), indent=2)
     print(json.dumps({"ALL": summ["ALL"], "generator": gen}, indent=2))

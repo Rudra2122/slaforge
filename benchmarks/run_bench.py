@@ -100,6 +100,8 @@ def main() -> None:
     ap.add_argument("--label", required=True)
     ap.add_argument("--rate", action="append", default=[], help="tier=rps")
     ap.add_argument("--duration", type=float, default=60)
+    ap.add_argument("--max-tokens", action="append", default=[],
+                    help="tier=N tokens requested per tier (passed to openloop; part of the workload identity)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--env", action="append", default=[], help="KEY=VALUE passed to the server")
@@ -209,6 +211,8 @@ def main() -> None:
                "--path", "/v2/inference" if a.target == "v2" else "/inference/"]
         for r_ in a.rate:
             cmd += ["--rate", r_]
+        for m_ in a.max_tokens:
+            cmd += ["--max-tokens", m_]
         collector = None
         if a.power:
             from app.telemetry.collectors.macos_power import PowerCollector
@@ -346,8 +350,10 @@ def main() -> None:
         "hardware": hardware(),
         "deps": sh([sys.executable, "-m", "pip", "freeze"]).splitlines(),
         "workload": {"rates": dict(x.split("=") for x in a.rate), "duration_s": a.duration, "seed": a.seed,
-                     "arrival": "poisson", "generator": "benchmarks/openloop.py"},
-        "workload_hash": hashlib.sha256(json.dumps([sorted(a.rate), a.duration, a.seed]).encode()).hexdigest()[:16],
+                     "arrival": "poisson", "generator": "benchmarks/openloop.py",
+                     **({"max_tokens": dict(x.split("=") for x in a.max_tokens)} if a.max_tokens else {})},
+        "workload_hash": hashlib.sha256(json.dumps([sorted(a.rate), a.duration, a.seed]
+                                                 + ([sorted(a.max_tokens)] if a.max_tokens else [])).encode()).hexdigest()[:16],
         "config_hash": hashlib.sha256(json.dumps([sorted(a.env), sorted(a.tier_quota), a.workers,
                                                   a.quota_rpm, a.quota_concurrency]).encode()).hexdigest()[:16],
         "valid": load["generator"]["valid"] and (recon.get("all_ok", True)),
