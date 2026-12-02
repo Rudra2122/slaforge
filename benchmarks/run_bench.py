@@ -68,16 +68,20 @@ def sha256(path: str) -> str:
     return h.hexdigest()
 
 
-def wait_http(url: str, timeout: float = 30) -> None:
+def wait_http(url: str, timeout: float = 30, proc=None, log: str | None = None) -> None:
     end = time.time() + timeout
     while time.time() < end:
+        if proc is not None and proc.poll() is not None:   # died: say why instead of waiting it out
+            tail = open(log).read()[-3000:] if log and os.path.exists(log) else ""
+            raise RuntimeError(f"{url}: process exited with code {proc.returncode}. Last log lines ({log}):\n{tail}")
         try:
             if httpx.get(url, timeout=1).status_code < 500:
                 return
         except httpx.HTTPError:
             pass
         time.sleep(0.3)
-    raise RuntimeError(f"{url} not ready")
+    tail = open(log).read()[-2000:] if log and os.path.exists(log) else ""
+    raise RuntimeError(f"{url} not ready after {timeout:.0f}s. Last log lines ({log}):\n{tail}")
 
 
 def reset_db(db_sync_url: str, admin_url: str, dbname: str) -> None:
@@ -142,8 +146,19 @@ def main() -> None:
                                               cwd=ROOT, env=env, stdout=open(os.path.join(out, f"model_{m}.log"), "w"),
                                               stderr=subprocess.STDOUT, start_new_session=True))
                 env[f"MODEL_SERVER_{m.upper()}_URL"] = f"http://127.0.0.1:{port}"
-            for m, port in (("small", a.port + 50), ("large", a.port + 51)):
-                wait_http(f"http://127.0.0.1:{port}/health")
+            # Real models need torch import + weight load + MPS warm-up: far more than 30 s on a laptop.
+            ms_timeout = 600 if extra.get("BACKEND_MODE", env.get("BACKEND_MODE")) == "real" else 60
+            try:
+                for i, (m, port) in enumerate((("small", a.port + 50), ("large", a.port + 51))):
+                    wait_http(f"http://127.0.0.1:{port}/health", ms_timeout, procs[i],
+                              os.path.join(out, f"model_{m}.log"))
+            except RuntimeError:
+                for pr in procs:
+                    try:
+                        os.killpg(pr.pid, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+                raise
         subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=ROOT, env=env, check=True,
                        capture_output=True)
         srv_log = open(os.path.join(out, "server.log"), "w")
