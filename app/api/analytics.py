@@ -160,7 +160,9 @@ async def freshness():
     now = datetime.now(timezone.utc)
     d = {k: (v.isoformat() if isinstance(v, datetime) else v) for k, v in dict(r).items()}
     d["oldest_unpublished_age_s"] = (now - r["oldest_unpublished"]).total_seconds() if r["oldest_unpublished"] else 0
-    d["analytics_lag_s"] = ((r["last_persisted"] - r["last_analytics_ingest"]).total_seconds()
+    # How far analytics trails the ledger. Ingest normally happens just AFTER persist, so the raw
+    # difference is negative when analytics is caught up; that means "no lag", not negative lag.
+    d["analytics_lag_s"] = (max(0.0, (r["last_persisted"] - r["last_analytics_ingest"]).total_seconds())
                             if r["last_persisted"] and r["last_analytics_ingest"] else None)
     d["stale"] = d["oldest_unpublished_age_s"] > 60
     return d

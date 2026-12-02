@@ -58,6 +58,7 @@ function qs() {
 }
 async function api(path) {
   const r = await fetch(path, { headers: { "X-Admin-Key": $("key").value } });
+  if (r.status === 401 || r.status === 403) throw new Error("Admin key missing or wrong: paste ADMIN_API_KEY from .env into the box at the top.");
   if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`);
   return r;
 }
@@ -72,9 +73,13 @@ function chart(points) {
   for (const [key, col] of [["p50", "#6aa9ff"], ["p95", "#f5b24a"], ["p99", "#ef6b6b"]]) {
     const d = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[key] || 0).toFixed(1)}`).join("");
     svg.insertAdjacentHTML("beforeend", `<path d="${d}" fill="none" stroke="${col}" stroke-width="2"/>`);
+    if (points.length <= 60) points.forEach((p, i) => svg.insertAdjacentHTML("beforeend",
+      `<circle cx="${x(i).toFixed(1)}" cy="${y(p[key] || 0).toFixed(1)}" r="3.5" fill="${col}"><title>${key} ${f(p[key])} ms @ ${p.t.slice(11,19)}</title></circle>`));
   }
   const last = points[points.length - 1], first = points[0];
-  svg.insertAdjacentHTML("beforeend", `<text x="${L}" y="${H-4}" fill="#8b93a7" font-size="11">${first.t.slice(11,19)}</text><text x="${W-80}" y="${H-4}" fill="#8b93a7" font-size="11">${last.t.slice(11,19)}</text>`);
+  svg.insertAdjacentHTML("beforeend", points.length === 1
+    ? `<text x="${x(0)-25}" y="${H-4}" fill="#8b93a7" font-size="11">${first.t.slice(11,19)}</text>`
+    : `<text x="${L}" y="${H-4}" fill="#8b93a7" font-size="11">${first.t.slice(11,19)}</text><text x="${W-80}" y="${H-4}" fill="#8b93a7" font-size="11">${last.t.slice(11,19)}</text>`);
   const tot = points.reduce((a, p) => a + p.completed, 0), fl = points.reduce((a, p) => a + p.failed, 0);
   $("rpsinfo").textContent = `completed ${tot} · failed ${fl}`;
 }
@@ -100,11 +105,15 @@ async function load() {
     $("fresh").innerHTML = `<table>${Object.entries(fr).map(([k,v]) => `<tr><td>${k}</td><td class="${k==="stale"&&v?"bad":""}">${v ?? "—"}</td></tr>`).join("")}</table>`;
     const runs = (await (await api("/analytics/runs")).json()).runs;
     for (const s of [$("runA"), $("runB")]) s.innerHTML = runs.map(r => `<option value="${r.run_id}">${r.label} ${r.valid?"":"(invalid)"}</option>`).join("");
+    if (runs.length > 1) $("runB").selectedIndex = 1;   // don't default to comparing a run with itself
   } catch (e) { $("err").textContent = e.message; }
 }
 $("go").onclick = load;
-$("lookup").onclick = async () => { try { $("req").textContent = JSON.stringify(await (await api("/analytics/request/" + encodeURIComponent($("rid").value.trim()))).json(), null, 2); } catch (e) { $("req").textContent = e.message; } };
+$("lookup").onclick = async () => {
+  if (!$("rid").value.trim()) { $("req").textContent = "Paste a request_id (from an inference response) first."; return; }
+  try { $("req").textContent = JSON.stringify(await (await api("/analytics/request/" + encodeURIComponent($("rid").value.trim()))).json(), null, 2); } catch (e) { $("req").textContent = e.message; } };
 $("cmp").onclick = async () => {
+  if ($("runA").value && $("runA").value === $("runB").value) { $("cmpout").textContent = "Pick two different runs."; return; }
   try {
     const c = await (await api(`/analytics/runs/compare?a=${$("runA").value}&b=${$("runB").value}`)).json();
     $("cmpout").innerHTML = `<p class="muted">${c.compatible ? "compatible workloads" : "⚠ " + c.incompatibilities.join("; ")}</p><table><tr><th>tier</th><th>metric</th><th>A</th><th>B</th><th>Δ</th></tr>` +
