@@ -42,8 +42,13 @@ def tok():
 async def test_prompt_tokens_are_exact_tokenizer_ids(backend, tok, text):
     r = await backend.generate(text, 4, threading.Event())
     ids = tok(text, add_special_tokens=True)["input_ids"]
-    assert r.prompt_tokens == len(ids)                 # billed == processed, BOS included
-    assert ids[0] == tok.bos_token_id                  # special-token treatment is explicit
+    assert r.prompt_tokens == len(ids)                 # billed == processed, special tokens included
+    # Special-token treatment is explicit, but tokenizers differ: Llama-style ones prepend BOS,
+    # Qwen2 has no BOS (bos_token_id is None) and adds nothing. Check whichever applies.
+    if tok.bos_token_id is not None:
+        assert ids[0] == tok.bos_token_id
+    else:
+        assert ids == tok(text, add_special_tokens=False)["input_ids"]
     assert backend.count(text) == len(ids)
     assert r.prompt_tokens != len(text.split())        # V1 used whitespace word counts
 
