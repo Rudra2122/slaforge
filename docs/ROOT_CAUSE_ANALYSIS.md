@@ -62,6 +62,17 @@ On an empty database, all 4 workers run `Base.metadata.create_all()` at import t
 
 **Fix.** `PriorityGate` (app/workers/backends.py): one thread per slot; exclusive device access ordered by tier; after every decode step (HF `StoppingCriteria` hook) a lower-tier holder hands the device to a waiting higher-tier request. Worst-case realtime wait ≈ one decode step + an in-progress prefill. Equal tiers never preempt each other. `PREEMPT_POLICY=none` keeps the old behaviour as the ablation baseline. Truly concurrent generation on one MPS device was rejected: two generations slow each other and multi-threaded MPS use is fragile.
 
-**Verification.** `tests/unit/test_priority_gate.py` (handover at step boundary, baseline, no equal-tier thrash, mutual exclusion under 6-thread contention); `tests/integration/test_real_backend.py::test_realtime_preempts_running_standard_generation` with real HF `generate()` for both policies (10/10 repeats). M3 before/after: see BENCHMARK_RESULTS (`m3_real_preempt_none` vs `m3_real_preempt_token`).
+**Verification.** `tests/unit/test_priority_gate.py` (handover at step boundary, baseline, no equal-tier thrash, mutual exclusion under 6-thread contention); `tests/integration/test_real_backend.py::test_realtime_preempts_running_standard_generation` with real HF `generate()` for both policies (10/10 repeats). M3 A/B, same seed and workload, only `PREEMPT_POLICY` differs (`results/20261202T164125Z_m3_real_preempt_none`, `results/20261202T164457Z_m3_real_preempt_token`):
+
+| | none (old) | token (fix) |
+|---|---|---|
+| realtime success | 67.9 % | **87.5 %** |
+| realtime timeouts | 18 | 7 |
+| realtime p50 / p95 (successes) | 323 / 387 ms | 283 / 328 ms |
+| standard success | 98.1 % | 96.2 % |
+| standard p95 | 1,612 ms | 1,627 ms |
+| SLA-compliant goodput, all | 0.5 rps | 0.6 rps |
+
+Realtime alone on this hardware reaches 93 %, so the fix recovers ~20 of the ~25 points lost to contention. The rest: an in-progress standard *prefill* is not preemptible, and 16 tokens in 400 ms is near the M3's floor (realtime-only p99 398 ms). Standard paid one extra timeout and no p95 change. All reconciliation checks pass in both runs.
 
 **Cost.** Standard requests that get preempted take longer by the realtime work that ran in between; that is the intended trade for a deadline-tiered system and is reported (`yields`, `gpu_wait_ms` per request; `/stats` → `gate`).
