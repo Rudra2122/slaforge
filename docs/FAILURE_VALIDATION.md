@@ -93,7 +93,7 @@ An item is ✅ only if a test **exists and was executed** against real Postgres 
 | Regression gate catches: latency regression, lower capacity, fast errors, missing/NaN data, corrupt CSV, low samples, incompatible baseline | ✅ | `performance/test_regression_gate.py` (11 tests) |
 | Generator-bottleneck detection | ✅ | `openloop.py` flags runs with dispatch-lag p99 ≥ 50 ms as invalid |
 | Power parser / integrator / exporter | 🟡 | `performance/test_power_parsing.py` on a **synthetic** plist; never run on an M3 |
-| Soak | 🟡 | 30-min soak with model servers + monitor (`results/soak/`); 2–4 h not run |
+| Soak | ✅ 30 min / ❌ 2–4 h | Attempt 1 found 2 bugs (fixed, regression-tested); attempt 2: 143,538 requests, valid, bounded memory/backlog, exact reconciliation (`results/soak/`, `results/soak_attempt1/`). Multi-hour not run |
 | Thermal | 🟡 | analysis + competing-explanation logic tested on synthetic series (`performance/test_thermal_analysis.py`); no real thermal data |
 | Histogram percentile vs raw error | ✅ | `results/histogram_error/`: V2 buckets p95 error ≤10%; V1 buckets on the same data +454% |
 | OpenTelemetry distributed tracing | ✅ | `performance/test_tracing.py`: span tree, tail sampling keeps errors, trace continues into the persistence worker, no prompt/key leakage |

@@ -99,7 +99,7 @@ Details and the full limitation → fix → evidence table: [ENGINEERING_EVOLUTI
 | **DB at scale** | EXPLAIN ANALYZE at 100k / 1M / 10M rows. My first index (BRIN) made things *slower*; the b-tree took the SLO query from 514 → 4.9 ms at 10M | `results/db_scale/` |
 | **Histogram accuracy** | V2 buckets estimate p95 within 10%; V1's buckets on the same data were off by +454% | `results/histogram_error/` |
 | **Crash + DR drills** | SIGKILL an API worker mid-load: its in-flight requests become `EXPIRED`, charged $0, ledger reconciles. `pg_dump` → drop → restore: identical ledger hash, API serves on the restored DB. Redis flush and restart survived | `results/crash_drill/`, `results/restore_drill/` |
-| **30-min soak** | Separated architecture with resource sampling every 5 s; verdict on RSS, backlog and reservation growth | `results/soak/` |
+| **30-min soaks** | Attempt 1 at 80 rps found 2 persistence-worker bugs: blocking reads timing out, and a failing step silently stopping the reconciler. Its slow commits are still unexplained. Attempt 2 after the fixes: 143,538 requests, 100% success, 100% deadline goodput, flat memory and backlog, exact reconciliation | `results/soak_attempt1/`, `results/soak/` |
 | **Investigation console** | `/console`: latency percentiles over time, queue/exec/overhead split, outcomes, freshness, request lookup with trace id, CSV export, run comparison | `test_analytics_console.py` |
 | **AI performance investigator** | Typed read-only tools do all the math; findings are classed OBSERVED / POSSIBLE / CONFIRMED (only for single-variable comparisons) / INSUFFICIENT; logs are untrusted; optional LLM narration is rejected if it invents numbers | 9 real injected-fault runs + 3 derived scenarios. **First eval 9/11**; fixed two real flaws; **held-out set 11/11** |
 | **Quality eval** | 50 fixed items (QA, summarization, JSON, executed code, math), paired-bootstrap decision rule, human review sheet | scorers tested; pipeline run; real scores need the M3 |
@@ -119,7 +119,7 @@ curl -X POST localhost:8000/v2/inference -H "X-API-Key: <key shown once>" -H 'Id
      -H 'content-type: application/json' -d '{"prompt":"hello","max_tokens":32}'
 ```
 
-Tests (needs PG + Redis and a `slaforge_test` database): `make test` → 178 tests, no mocks for Redis atomicity or Postgres transactions.
+Tests (needs PG + Redis and a `slaforge_test` database): `make test` → 180 tests, no mocks for Redis atomicity or Postgres transactions.
 
 Benchmarks: `make bench-smoke`, or `benchmarks/experiments.sh A|R|B|C|D`. Each run writes an immutable `results/<run_id>/` with a manifest (commit, hardware fingerprint, deps, config, checksums). Compare runs with `make gate BASE=… CAND=…`.
 

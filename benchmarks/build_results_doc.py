@@ -48,7 +48,8 @@ for d, title in (("investigator_eval_heldout", "held-out (seeds 21/22, generated
                         f"{', '.join(x['classes'])} | {'✅' if x['pass'] else '❌'} |")
         parts += [f"## Investigator evaluation — {title}", "", f"**{e['passed']}/{e['total']}**", ""] + rows + [""]
 # ── drills ──
-for d, title in (("crash_drill", "Crash drill (SIGKILL one API worker mid-load)"), ("soak", "Soak")):
+for d, title in (("crash_drill", "Crash drill (SIGKILL one API worker mid-load)"), ("soak", "Soak attempt 2 (valid)"),
+                 ("soak_attempt1", "Soak attempt 1 (invalid; found 2 bugs)")):
     p = os.path.join(R, d)
     if os.path.isdir(p) and os.listdir(p):
         parts += [f"## {title} (results/{d})", "", agg(p), ""]

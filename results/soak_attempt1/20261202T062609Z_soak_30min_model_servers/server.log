@@ -1,0 +1,63 @@
+[2026-12-02 00:26:17 -0600] [212] [INFO] Starting gunicorn 27.0.1
+[2026-12-02 00:26:17 -0600] [212] [INFO] Listening at: http://127.0.0.1:8100 (212)
+[2026-12-02 00:26:17 -0600] [212] [INFO] Using worker: uvicorn.workers.UvicornWorker
+[2026-12-02 00:26:17 -0600] [214] [INFO] Booting worker with pid: 214
+[2026-12-02 00:26:17 -0600] [215] [INFO] Booting worker with pid: 215
+[2026-12-02 00:26:17 -0600] [216] [INFO] Booting worker with pid: 216
+[2026-12-02 00:26:17 -0600] [217] [INFO] Booting worker with pid: 217
+[2026-12-02 00:26:17 -0600] [212] [INFO] Control socket listening at /root/.gunicorn/gunicorn.ctl
+[2026-12-02 00:26:18 -0600] [214] [INFO] Started server process [214]
+[2026-12-02 00:26:18 -0600] [214] [INFO] Waiting for application startup.
+[2026-12-02 00:26:18 -0600] [215] [INFO] Started server process [215]
+[2026-12-02 00:26:18 -0600] [215] [INFO] Waiting for application startup.
+[2026-12-02 00:26:18 -0600] [217] [INFO] Started server process [217]
+[2026-12-02 00:26:18 -0600] [217] [INFO] Waiting for application startup.
+[2026-12-02 00:26:18 -0600] [214] [INFO] Application startup complete.
+[2026-12-02 00:26:18 -0600] [215] [INFO] Application startup complete.
+[2026-12-02 00:26:18 -0600] [216] [INFO] Started server process [216]
+[2026-12-02 00:26:18 -0600] [216] [INFO] Waiting for application startup.
+[2026-12-02 00:26:18 -0600] [217] [INFO] Application startup complete.
+[2026-12-02 00:26:18 -0600] [216] [INFO] Application startup complete.
+{"ts": 1796192796.3764236, "level": "ERROR", "logger": "slaforge.inference", "msg": "terminal write failed; reconciler will expire", "request_id": "7f8265ad-f11f-4a71-9708-9a92d1f2c54e", "error": "QueuePool limit of size 5 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796192796.714998, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "e48e107d-9bce-4986-bce8-1841580a1d41", "error": "TimeoutError: QueuePool limit of size 5 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796192797.020682, "level": "ERROR", "logger": "slaforge.inference", "msg": "terminal write failed; reconciler will expire", "request_id": "663c7da5-60e5-4356-8775-f0b4f8b3078d", "error": "QueuePool limit of size 5 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796192891.9500313, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "e2593443-6852-481c-904e-2553e842fc02", "error": "TimeoutError: QueuePool limit of size 5 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796192891.9506037, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "85d877a4-135c-4af8-9d43-5ef4e6caae58", "error": "TimeoutError: QueuePool limit of size 5 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796193613.9932299, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "0704e182-adb9-4d89-939b-3f3709f5601b", "error": "TimeoutError: QueuePool limit of size 5 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796193613.9935253, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "4a7135e0-ed3f-41a1-a203-c1aa4cca0eeb", "error": "TimeoutError: QueuePool limit of size 5 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796193613.9948945, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "0b136ce8-40bc-4877-b2bc-faa3e847e09e", "error": "TimeoutError: QueuePool limit of size 5 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796193614.2281802, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "da75872b-b629-485b-bf6c-64a40f72175f", "error": "TimeoutError: QueuePool limit of size 5 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796193614.2299569, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "028edc6e-f61d-4504-a2ee-74092d991877", "error": "TimeoutError: QueuePool limit of size 5 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796193614.2303338, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "4a6424a2-1f4c-47b6-a901-3296d24d22d4", "error": "TimeoutError: QueuePool limit of size 5 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796193614.2446396, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "5ac54b5c-e70c-4b7b-a482-ea5259ebe32d", "error": "TimeoutError: QueuePool limit of size 5 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796193614.3550057, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "e8fd41b0-83f7-4265-8ad7-75899e6d29d5", "error": "TimeoutError: QueuePool limit of size 5 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796194174.2058399, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "d123e949-fc01-4db6-abf9-7eea9a764a7b", "error": "TimeoutError: QueuePool limit of size 5 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796194174.2095392, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "bc33ffaf-4d38-4eef-8327-d43a61dead4a", "error": "TimeoutError: QueuePool limit of size 5 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796194174.2154975, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "8fdde262-60aa-4dcd-b447-8aa7efd2928a", "error": "TimeoutError: QueuePool limit of size 5 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796194174.227584, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "304f9757-000f-4ae7-94ff-4a9853ddc608", "error": "TimeoutError: QueuePool limit of size 5 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+[2026-12-02 01:00:31 -0600] [212] [INFO] Handling signal: term
+[2026-12-02 01:00:31 -0600] [217] [INFO] Shutting down
+[2026-12-02 01:00:31 -0600] [217] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 01:00:31 -0600] [215] [INFO] Shutting down
+[2026-12-02 01:00:31 -0600] [215] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 01:00:31 -0600] [216] [INFO] Shutting down
+[2026-12-02 01:00:31 -0600] [216] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 01:00:31 -0600] [214] [INFO] Shutting down
+[2026-12-02 01:00:31 -0600] [214] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 01:00:31 -0600] [217] [INFO] Waiting for application shutdown.
+[2026-12-02 01:00:31 -0600] [215] [INFO] Waiting for application shutdown.
+[2026-12-02 01:00:31 -0600] [216] [INFO] Waiting for application shutdown.
+[2026-12-02 01:00:31 -0600] [215] [INFO] Application shutdown complete.
+[2026-12-02 01:00:31 -0600] [215] [INFO] Finished server process [215]
+[2026-12-02 01:00:31 -0600] [217] [INFO] Application shutdown complete.
+[2026-12-02 01:00:31 -0600] [217] [INFO] Finished server process [217]
+[2026-12-02 01:00:31 -0600] [216] [INFO] Application shutdown complete.
+[2026-12-02 01:00:31 -0600] [216] [INFO] Finished server process [216]
+[2026-12-02 01:00:31 -0600] [214] [INFO] Waiting for application shutdown.
+[2026-12-02 01:00:31 -0600] [212] [INFO] Worker (pid:215) was sent SIGTERM!
+[2026-12-02 01:00:31 -0600] [214] [INFO] Application shutdown complete.
+[2026-12-02 01:00:31 -0600] [214] [INFO] Finished server process [214]
+[2026-12-02 01:00:31 -0600] [212] [INFO] Worker (pid:214) was sent SIGTERM!
+[2026-12-02 01:00:31 -0600] [212] [INFO] Worker (pid:216) was sent SIGTERM!
+[2026-12-02 01:00:31 -0600] [212] [INFO] Worker (pid:217) was sent SIGTERM!
+[2026-12-02 01:00:31 -0600] [212] [INFO] Shutting down: Master

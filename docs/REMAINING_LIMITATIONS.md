@@ -12,7 +12,7 @@ sandbox doesn't have**, plus a few design limits.
 | Power (35) | powermetrics collector, energy integrator, Prometheus exporter, `--power` in the harness | Any real power sample. Parsed only against **synthetic** plists. |
 | Thermal (36) | windowed analysis with competing-explanation checks; plugged into the investigator | Real thermal data. Tested on **synthetic** series. |
 | CompilerBench priors (37) | reads CompilerBench's real `results.json` schema, refuses other hardware/backends | A real CompilerBench LLM run on the M3 (tested on a schema-exact **synthetic** fixture). |
-| Soak (33) | 30-min soak on the separated architecture with resource monitoring and a stability verdict | 2–4 h soak, and any soak with real models. |
+| Soak (33) | Two 30-min soaks on the separated architecture. Attempt 1 found 2 bugs plus an unexplained commit slowdown; attempt 2 (fixed) was valid and stable | A 2–4 h soak, any soak with real models, and the cause of attempt 1's slow commits (not instrumented then; it is now). |
 | V0 baseline (1) | `v0-reconstructed` tag | The original V0 isn't in any history; the reconstruction can't recover the historical 44 req/s run. |
 
 ## Guarantees with stated limits
@@ -23,6 +23,7 @@ sandbox doesn't have**, plus a few design limits.
 - **Circuit breakers** are per process.
 - **The investigator** was evaluated on 11 labelled scenarios. Eval v1 scored 9/11; the two failures were fixed and a **held-out** regenerated set scored 11/11. Its rules know the incident types it was designed for; an unseen failure mode will most likely come back POSSIBLE or INSUFFICIENT, not wrong-but-confident, but that's not proven. LLM narration is optional and was not run (no API key here); the number/over-claim validator is unit-tested.
 - **Full reconciliation audit** is O(n): ≈5.7 s at 10M rows. Run it hourly; the per-window check (36 ms at 10M) is what runs often.
+- **Hot billing row:** every request updates its tenant's single billing-period row (twice), so one tenant's write throughput is bounded by ~1/commit latency. Fine at the measured loads (lock waits ≈ 0 in soak 2); striped counters would be needed for very hot tenants.
 - **Single node.** Not highly available.
 - **Durability costs capacity:** on the 2-vCPU sandbox V2 sustains ~200 rps vs V1's ~300 rps (experiment A).
 - **Tracing** exporters: `console`, `memory`, `otlp`. Only `memory` (tests) and `none` were exercised.
