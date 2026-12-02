@@ -321,6 +321,17 @@ def main() -> None:
             }
             recon["all_ok"] = all(recon["checks"].values())
             json.dump(recon, open(os.path.join(out, "reconciliation.json"), "w"), indent=2)
+            if collector:
+                # Tokens are only known once the worker has drained, so patch them in here.
+                # Delivered tokens of COMPLETED requests only: energy spent on timed-out work counts
+                # against the useful output (that is the honest cost per delivered token).
+                with eng.connect() as c:
+                    toks = c.execute(sa.text("SELECT coalesce(sum(completion_tokens),0) FROM request_events "
+                                             "WHERE state='COMPLETED'")).scalar() or 0
+                pj = json.load(open(os.path.join(out, "power.json")))
+                pj["delivered_completion_tokens"] = int(toks)
+                pj["j_per_generated_token"] = pj["energy_j"] / toks if toks else None
+                json.dump(pj, open(os.path.join(out, "power.json"), "w"))
     finally:
         for p in procs:
             try:
