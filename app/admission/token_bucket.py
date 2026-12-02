@@ -120,6 +120,10 @@ class Admission:
                 quota.tokens_per_minute, quota.tokens_per_minute / 60.0, workload_tokens,
                 quota.max_concurrent, self.global_limit, lease_id, lease_ms,
                 "" if now_us is None else str(now_us)]
+        from app.config import settings as _s
+        if _s.fault_redis_delay_ms:
+            import asyncio as _a
+            await _a.sleep(_s.fault_redis_delay_ms / 1000)  # FAULT INJECTION (eval only)
         try:
             r = await self._admit(keys=_keys(tenant_id), args=args)
         except (RedisError, OSError, TimeoutError) as e:

@@ -73,6 +73,11 @@ QUERIES = {
         SELECT count(*) FROM request_events e
         WHERE e.state IN ('COMPLETED','FAILED','TIMED_OUT','CANCELLED','EXPIRED','REJECTED')
           AND NOT EXISTS (SELECT 1 FROM outbox_events o WHERE o.payload->>'request_id' = e.request_id)"""),
+    "recon_missing_outbox_last_hour": ("""
+        SELECT count(*) FROM request_events e
+        WHERE e.received_at >= now() - interval '1 hour'
+          AND e.state IN ('COMPLETED','FAILED','TIMED_OUT','CANCELLED','EXPIRED','REJECTED')
+          AND NOT EXISTS (SELECT 1 FROM outbox_events o WHERE o.payload->>'request_id' = e.request_id)"""),
     "recon_settled_vs_ledger": ("""
         SELECT count(*) FROM tenant_billing_periods p LEFT JOIN
           (SELECT period_id, sum(charge_micros) c FROM request_ledger GROUP BY period_id) l ON l.period_id = p.id

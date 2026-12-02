@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SLAForge · Performance Console</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e6e8ee; --muted:#8b93a7;
+          --p50:#6aa9ff; --p95:#f5b24a; --p99:#ef6b6b; --ok:#4fc28a; --bad:#ef6b6b; }
+  * { box-sizing:border-box } body { margin:0; font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif; background:var(--bg); color:var(--text) }
+  header { display:flex; gap:12px; align-items:center; padding:14px 20px; border-bottom:1px solid var(--line); flex-wrap:wrap }
+  header h1 { font-size:16px; margin:0 12px 0 0; font-weight:600 }
+  input, select, button { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font:inherit }
+  button { cursor:pointer } button.primary { background:#2a62d6; border-color:#2a62d6 }
+  main { display:grid; grid-template-columns:repeat(auto-fit,minmax(460px,1fr)); gap:16px; padding:16px 20px }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; min-width:0 }
+  section h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 10px; font-weight:600 }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums } td, th { padding:5px 6px; border-bottom:1px solid var(--line); text-align:right } th:first-child, td:first-child { text-align:left }
+  th { color:var(--muted); font-weight:500 } .muted { color:var(--muted) } .ok { color:var(--ok) } .bad { color:var(--bad) }
+  .bar { display:flex; height:14px; border-radius:3px; overflow:hidden; background:#222 } .bar span { display:block; height:100% }
+  .legend span { display:inline-flex; align-items:center; gap:4px; margin-right:12px; color:var(--muted) } .legend i { width:10px; height:10px; border-radius:2px; display:inline-block }
+  pre { white-space:pre-wrap; word-break:break-word; background:#0b0d11; padding:10px; border-radius:6px; max-height:320px; overflow:auto }
+  .wide { grid-column:1/-1 } #err { color:var(--bad); padding:0 20px }
+</style>
+</head>
+<body>
+<header>
+  <h1>SLAForge · Performance Console</h1>
+  <input id="key" type="password" placeholder="X-Admin-Key" size="18" aria-label="admin key">
+  <select id="minutes" aria-label="window"><option value="15">15 min</option><option value="60" selected>1 h</option><option value="360">6 h</option><option value="1440">24 h</option><option value="10080">7 d</option></select>
+  <select id="tier" aria-label="tier"><option value="">all tiers</option><option>realtime</option><option>standard</option><option>batch</option></select>
+  <select id="model" aria-label="model"><option value="">all models</option><option>small</option><option>large</option></select>
+  <input id="tenant" placeholder="tenant id (optional)" size="22" aria-label="tenant">
+  <button class="primary" id="go">Load</button>
+  <a id="csv" class="muted" href="#">export CSV</a>
+</header>
+<div id="err"></div>
+<main>
+  <section class="wide"><h2>Latency percentiles (completed requests, server e2e ms)</h2>
+    <div class="legend"><span><i style="background:var(--p50)"></i>p50</span><span><i style="background:var(--p95)"></i>p95</span><span><i style="background:var(--p99)"></i>p99</span><span id="rpsinfo"></span></div>
+    <svg id="chart" viewBox="0 0 1000 240" width="100%" height="240" role="img" aria-label="latency over time"></svg></section>
+  <section><h2>Where the time goes</h2><div id="decomp" class="muted">—</div>
+    <div class="legend" style="margin-top:8px"><span><i style="background:#6aa9ff"></i>queue</span><span><i style="background:#f5b24a"></i>exec</span><span><i style="background:#8b93a7"></i>overhead</span></div></section>
+  <section><h2>Outcomes</h2><div id="outcomes" class="muted">—</div></section>
+  <section><h2>Data freshness</h2><div id="fresh" class="muted">—</div></section>
+  <section><h2>Request lookup</h2><input id="rid" placeholder="request id" size="40"> <button id="lookup">Find</button><pre id="req" class="muted">—</pre></section>
+  <section class="wide"><h2>Benchmark run comparison</h2>
+    <select id="runA"></select> vs <select id="runB"></select> <button id="cmp">Compare</button>
+    <div id="cmpout" class="muted" style="margin-top:10px">—</div></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const f = (v, d = 1) => v == null ? "—" : Number(v).toFixed(d);
+function qs() {
+  const p = new URLSearchParams({ minutes: $("minutes").value });
+  for (const k of ["tier", "model", "tenant"]) if ($(k).value) p.set(k, $(k).value.trim());
+  return p;
+}
+async function api(path) {
+  const r = await fetch(path, { headers: { "X-Admin-Key": $("key").value } });
+  if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`);
+  return r;
+}
+function chart(points) {
+  const svg = $("chart"); svg.innerHTML = "";
+  if (!points.length) { svg.innerHTML = '<text x="20" y="40" fill="#8b93a7">no completed requests in window</text>'; return; }
+  const W = 1000, H = 240, L = 50, B = 22, maxY = Math.max(...points.map(p => p.p99 || 0)) * 1.1 || 1;
+  const x = i => L + (W - L - 10) * (points.length === 1 ? 0.5 : i / (points.length - 1));
+  const y = v => H - B - (H - B - 10) * (v / maxY);
+  for (let k = 0; k <= 4; k++) { const v = maxY * k / 4;
+    svg.insertAdjacentHTML("beforeend", `<line x1="${L}" x2="${W-10}" y1="${y(v)}" y2="${y(v)}" stroke="#262b36"/><text x="4" y="${y(v)+4}" fill="#8b93a7" font-size="11">${v.toFixed(0)}</text>`); }
+  for (const [key, col] of [["p50", "#6aa9ff"], ["p95", "#f5b24a"], ["p99", "#ef6b6b"]]) {
+    const d = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[key] || 0).toFixed(1)}`).join("");
+    svg.insertAdjacentHTML("beforeend", `<path d="${d}" fill="none" stroke="${col}" stroke-width="2"/>`);
+  }
+  const last = points[points.length - 1], first = points[0];
+  svg.insertAdjacentHTML("beforeend", `<text x="${L}" y="${H-4}" fill="#8b93a7" font-size="11">${first.t.slice(11,19)}</text><text x="${W-80}" y="${H-4}" fill="#8b93a7" font-size="11">${last.t.slice(11,19)}</text>`);
+  const tot = points.reduce((a, p) => a + p.completed, 0), fl = points.reduce((a, p) => a + p.failed, 0);
+  $("rpsinfo").textContent = `completed ${tot} · failed ${fl}`;
+}
+async function load() {
+  $("err").textContent = "";
+  try {
+    const p = qs();
+    $("csv").href = "#"; $("csv").onclick = async e => { e.preventDefault();
+      const blob = await (await api("/analytics/export.csv?" + p)).blob();
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "request_events.csv"; a.click(); };
+    const ts = await (await api("/analytics/timeseries?" + p + "&bucket_s=" + Math.max(10, $("minutes").value * 60 / 60))).json();
+    chart(ts.points);
+    const dc = await (await api("/analytics/decomposition?" + p)).json();
+    $("decomp").innerHTML = dc.groups.length ? `<table><tr><th>tier / model</th><th>n</th><th>e2e mean</th><th>p95</th><th style="width:40%">split</th></tr>` +
+      dc.groups.map(g => `<tr><td>${g.tier} / ${g.model}</td><td>${g.n}</td><td>${f(g.e2e_mean)}</td><td>${f(g.e2e_p95)}</td><td><div class="bar">
+      <span style="width:${100*(g.share.queue||0)}%;background:#6aa9ff" title="queue ${f(g.queue_mean)} ms"></span>
+      <span style="width:${100*(g.share.exec||0)}%;background:#f5b24a" title="exec ${f(g.exec_mean)} ms"></span>
+      <span style="width:${100*(g.share.overhead||0)}%;background:#8b93a7" title="overhead ${f(g.overhead_mean)} ms"></span></div></td></tr>`).join("") + "</table>" : "no data";
+    const oc = await (await api("/analytics/outcomes?" + p)).json();
+    $("outcomes").innerHTML = `<table><tr><th>tier</th><th>state</th><th>error</th><th>n</th></tr>` +
+      oc.outcomes.map(o => `<tr><td>${o.tier}</td><td class="${o.state==="COMPLETED"?"ok":"bad"}">${o.state}</td><td class="muted">${o.error_code||""}</td><td>${o.n}</td></tr>`).join("") + "</table>";
+    const fr = await (await api("/analytics/freshness")).json();
+    $("fresh").innerHTML = `<table>${Object.entries(fr).map(([k,v]) => `<tr><td>${k}</td><td class="${k==="stale"&&v?"bad":""}">${v ?? "—"}</td></tr>`).join("")}</table>`;
+    const runs = (await (await api("/analytics/runs")).json()).runs;
+    for (const s of [$("runA"), $("runB")]) s.innerHTML = runs.map(r => `<option value="${r.run_id}">${r.label} ${r.valid?"":"(invalid)"}</option>`).join("");
+  } catch (e) { $("err").textContent = e.message; }
+}
+$("go").onclick = load;
+$("lookup").onclick = async () => { try { $("req").textContent = JSON.stringify(await (await api("/analytics/request/" + encodeURIComponent($("rid").value.trim()))).json(), null, 2); } catch (e) { $("req").textContent = e.message; } };
+$("cmp").onclick = async () => {
+  try {
+    const c = await (await api(`/analytics/runs/compare?a=${$("runA").value}&b=${$("runB").value}`)).json();
+    $("cmpout").innerHTML = `<p class="muted">${c.compatible ? "compatible workloads" : "⚠ " + c.incompatibilities.join("; ")}</p><table><tr><th>tier</th><th>metric</th><th>A</th><th>B</th><th>Δ</th></tr>` +
+      Object.entries(c.tiers).flatMap(([t, m]) => Object.entries(m).map(([k, v]) =>
+        `<tr><td>${t}</td><td>${k}</td><td>${f(v.a)}</td><td>${f(v.b)}</td><td class="${(v.rel||0) > 0.1 && k.includes("ms") ? "bad" : ""}">${v.rel == null ? "—" : (100*v.rel).toFixed(1)+"%"}</td></tr>`)).join("") + "</table>";
+  } catch (e) { $("cmpout").textContent = e.message; }
+};
+</script>
+</body>
+</html>

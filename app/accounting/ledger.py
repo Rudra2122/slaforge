@@ -76,6 +76,12 @@ async def ensure_period(s: AsyncSession, tenant_id: str, today: date) -> None:
         ON CONFLICT (tenant_id, period_start) DO NOTHING"""), {"t": tenant_id, "s": start, "e": end})
 
 
+async def _fault_delay(s) -> None:
+    from app.config import settings
+    if settings.fault_db_delay_ms:  # FAULT INJECTION (eval only): slow DB that holds the connection
+        await s.execute(text("SELECT pg_sleep(:d)"), {"d": settings.fault_db_delay_ms / 1000})
+
+
 class _SlowPath(Exception):
     pass
 
@@ -122,6 +128,7 @@ async def reserve(s: AsyncSession, *, request_id: str, tenant_id: str, amount_mi
               "amt": amount_micros, "d": today, "x": now + timedelta(seconds=lease_seconds), "tr": trace_id}
     try:
         async with s.begin():
+            await _fault_delay(s)
             pid = (await s.execute(_RESERVE_ONE_TRIP, params)).scalar_one_or_none()
             if pid is None:
                 raise _SlowPath()  # budget exhausted OR period missing: roll back, decide below
@@ -261,6 +268,7 @@ async def complete(s: AsyncSession, *, request_id: str, tenant_id: str, tier: st
               "resp": json.dumps(response), "r": request_id, "lt": lease_token, "actual": actual_micros,
               "t": tenant_id, "m": model, "tier": tier, "dlm": deadline_ms or 0, "breached": breached, **ob}
     async with s.begin():
+        await _fault_delay(s)
         row = (await s.execute(_COMPLETE_ONE_TRIP, params)).one()
         if row.ev_n != 1 or row.charge is None:
             raise StaleCompletion(request_id)  # rolls back any partial effect of the statement
@@ -348,8 +356,10 @@ class _Skip(Exception):
     pass
 
 
-async def reconciliation_report(s: AsyncSession) -> dict:
-    """Independent cross-checks. Every number should be 0 / True in a healthy system."""
+async def reconciliation_report(s: AsyncSession, since: datetime | None = None) -> dict:
+    """Independent cross-checks. Every number should be 0 / True in a healthy system.
+    `since` limits the per-request checks to a recent window (indexed, incremental);
+    since=None is the full O(n) audit (4.8 s at 10M rows; run it periodically, not per request)."""
     q = {
         "period_settled_vs_ledger_mismatch": """
             SELECT count(*) FROM tenant_billing_periods p LEFT JOIN
@@ -378,11 +388,12 @@ async def reconciliation_report(s: AsyncSession) -> dict:
         "terminal_events_missing_outbox": """
             SELECT count(*) FROM request_events e
             WHERE e.state IN ('COMPLETED','FAILED','TIMED_OUT','CANCELLED','EXPIRED','REJECTED')
+              AND (CAST(:since AS timestamptz) IS NULL OR e.received_at >= :since)
               AND NOT EXISTS (SELECT 1 FROM outbox_events o WHERE o.payload->>'request_id' = e.request_id)""",
     }
     out = {}
     for k, sql in q.items():
-        out[k] = int((await s.execute(text(sql))).scalar_one())
+        out[k] = int((await s.execute(text(sql), {"since": since} if ":since" in sql else {})).scalar_one())
     out["ledger_total_micros"] = int((await s.execute(text(
         "SELECT COALESCE(sum(charge_micros),0) FROM request_ledger"))).scalar_one())
     out["ok"] = all(v == 0 for k, v in out.items() if k not in ("ledger_total_micros",))

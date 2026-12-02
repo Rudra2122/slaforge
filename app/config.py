@@ -121,6 +121,10 @@ class Settings(BaseSettings):
     consumer_max_deliveries: int = 5
     reservation_grace_s: int = 30  # reservation lease = deadline + grace
 
+    # ── FAULT INJECTION (evaluation of the investigator only; must be 0 in production) ──
+    fault_redis_delay_ms: float = 0.0   # added before each admission Lua call (slow Redis RTT)
+    fault_db_delay_ms: float = 0.0      # pg_sleep inside reserve/complete txns (slow DB, holds the connection)
+
     # ── lifecycle ──────────────────────────────────────────────────────────
     shutdown_grace_s: float = 20.0
 

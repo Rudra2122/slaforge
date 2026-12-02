@@ -21,7 +21,7 @@ from sqlalchemy import text
 from app import db as dbm
 from app import redis_client
 from app import runtime as rtm
-from app.api import health, inference, tenants
+from app.api import analytics, health, inference, tenants
 from app.config import settings
 from app.telemetry import metrics as M
 from app.telemetry.logging import log, setup
@@ -159,3 +159,5 @@ app.include_router(health.router)
 app.include_router(inference.router)
 app.include_router(tenants.admin)
 app.include_router(tenants.me)
+app.include_router(analytics.router)
+app.include_router(analytics.console)
