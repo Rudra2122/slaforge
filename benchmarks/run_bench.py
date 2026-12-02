@@ -142,8 +142,12 @@ def main() -> None:
         if a.model_servers:
             for i, m in enumerate(("small", "large")):
                 port = a.port + 50 + i
+                # Model servers are single-process: they must NOT use the API's Prometheus multiprocess
+                # dir. It doesn't exist yet (gunicorn creates and wipes it later), which crashed startup
+                # on a clean machine; and gunicorn's wipe would delete the model servers' files anyway.
+                ms_env = {k: v for k, v in env.items() if k != "PROMETHEUS_MULTIPROC_DIR"}
                 procs.append(subprocess.Popen([sys.executable, "-m", "app.model_server", "--model", m, "--port", str(port)],
-                                              cwd=ROOT, env=env, stdout=open(os.path.join(out, f"model_{m}.log"), "w"),
+                                              cwd=ROOT, env=ms_env, stdout=open(os.path.join(out, f"model_{m}.log"), "w"),
                                               stderr=subprocess.STDOUT, start_new_session=True))
                 env[f"MODEL_SERVER_{m.upper()}_URL"] = f"http://127.0.0.1:{port}"
             # Real models need torch import + weight load + MPS warm-up: far more than 30 s on a laptop.
