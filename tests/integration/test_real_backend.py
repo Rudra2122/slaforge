@@ -146,3 +146,30 @@ async def test_real_mode_end_to_end_billing_uses_token_ids(real_servers, monkeyp
     s = httpx.get(f"{real_servers['small']}/stats").json()
     assert s["loads"] == 1
     assert (await recon())["ok"]
+
+
+@pytest.mark.parametrize("policy", ["token", "none"])
+async def test_realtime_preempts_running_standard_generation(policy):
+    """The M3 finding, reproduced with real HF generate(): a realtime request arriving while a
+    long standard generation holds the device. 'token' must hand over at a decode step;
+    'none' (old behaviour) makes realtime wait for the whole standard request."""
+    from app.workers.backends import RealBackend
+    b = RealBackend("small", MODEL_DIR, context_tokens=4096, max_concurrency=2, preempt_policy=policy)
+    std_task = asyncio.create_task(b.generate("The quick brown fox", 1500, threading.Event(), {"tier": "standard"}))
+    while not b.gate._held:
+        await asyncio.sleep(0.001)
+    await asyncio.sleep(0.05)                            # standard is mid-decode
+    t0 = time.perf_counter()
+    rt = await b.generate("hello world", 4, threading.Event(), {"tier": "realtime"})
+    rt_ms = (time.perf_counter() - t0) * 1000
+    rt_done_while_std_running = not std_task.done()
+    std = await std_task
+    t_std_total = std.ttft_ms  # just to touch it; may be None only if no token generated
+    assert rt.completion_tokens >= 1 and t_std_total is not None
+    if policy == "token":
+        assert rt_done_while_std_running, "realtime should finish while standard is paused"
+        assert std.yields >= 1 and b.gate.yields >= 1
+        assert std.finish_reason in ("length", "stop")   # standard still completes normally
+    else:
+        assert not rt_done_while_std_running and b.gate.yields == 0
+        assert rt.gpu_wait_ms > 0.5 * rt_ms              # most of realtime's latency was waiting

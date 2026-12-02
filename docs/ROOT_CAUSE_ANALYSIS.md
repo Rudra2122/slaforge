@@ -42,3 +42,26 @@ On an empty database, all 4 workers run `Base.metadata.create_all()` at import t
 - README reports 558 req/s / 67,066 requests; the CSV in the same repo says 553.18 req/s / 66,398. No artifact ties either number to a commit. V2 runs write immutable manifests with commit, hardware, config and checksums.
 - `.gitignore` was a pasted shell heredoc (`cat > .gitignore << 'EOF'` …) and ignored `results/` and `*.csv`, so benchmark evidence wasn't versioned.
 - The initial Alembic migration's `downgrade()` left the `slatier` enum type behind, so `upgrade` after `downgrade` failed.
+
+## Finding 4 — realtime misses on real models: one accelerator, run-to-completion (found on the M3)
+
+**Symptom.** Qwen2.5-0.5B on an M3 (MPS), mixed realtime (16 tok, 400 ms deadline) + standard (64 tok, 2 s) at 0.3 rps each: realtime success **71 %**, standard 98 %. Reserving a realtime slot (`SMALL_SLOTS=2, REALTIME_RESERVED_SLOTS=1`) changed nothing: identical counts.
+
+**Isolation (one variable at a time, same seed → same requests).**
+
+| run | realtime success |
+|---|---|
+| mixed, 1 slot | 71 % |
+| mixed, 2 slots / 1 reserved | 71 % (identical counts) |
+| mixed, prompts broken out | failures on 4 of 5 prompts → not the long prompt |
+| realtime overlapped a running standard request | 10/15 failed (67 %) vs 6/41 (15 %) without overlap |
+| realtime only | 93 % (p99 398 ms: 16 tokens is near the M3's floor) |
+| mixed, realtime 8 tokens | 80 % — successes p99 329 ms; misses are bimodal (waiting), not slow decode |
+
+**Root cause (code).** `RealBackend` ran generation on a single-thread executor. A reserved scheduler slot let the realtime request *start*, and then it queued behind the in-flight standard `generate()` (~900 ms) inside the executor. The scheduler's priority ended at the slot; the accelerator was FIFO and run-to-completion.
+
+**Fix.** `PriorityGate` (app/workers/backends.py): one thread per slot; exclusive device access ordered by tier; after every decode step (HF `StoppingCriteria` hook) a lower-tier holder hands the device to a waiting higher-tier request. Worst-case realtime wait ≈ one decode step + an in-progress prefill. Equal tiers never preempt each other. `PREEMPT_POLICY=none` keeps the old behaviour as the ablation baseline. Truly concurrent generation on one MPS device was rejected: two generations slow each other and multi-threaded MPS use is fragile.
+
+**Verification.** `tests/unit/test_priority_gate.py` (handover at step boundary, baseline, no equal-tier thrash, mutual exclusion under 6-thread contention); `tests/integration/test_real_backend.py::test_realtime_preempts_running_standard_generation` with real HF `generate()` for both policies (10/10 repeats). M3 before/after: see BENCHMARK_RESULTS (`m3_real_preempt_none` vs `m3_real_preempt_token`).
+
+**Cost.** Standard requests that get preempted take longer by the realtime work that ran in between; that is the intended trade for a deadline-tiered system and is reported (`yields`, `gpu_wait_ms` per request; `/stats` → `gate`).

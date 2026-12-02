@@ -100,3 +100,4 @@ An item is ✅ only if a test **exists and was executed** against real Postgres 
 | Separate model-server process | ✅ | `integration/test_model_server.py`: loaded once, cancel propagates, server-side deadline, reserved realtime slot under batch flood, server down → controlled 502 |
 | Investigator labelled incidents | ✅ | `analytics_agent/evaluation/evaluate.py`: held-out 11/11 (Redis/DB slowdown, pool exhaustion, model slowdown, unrelated change, worker loss, batch overload, missing telemetry, prompt-injected logs, synthetic thermal, healthy repeat) |
 | Query scale (100k/1M/10M rows) | ✅ | `benchmarks/db_scale.py` → `results/db_scale/` |
+| Realtime preempts a running lower-tier generation (one accelerator) | ✅ | `unit/test_priority_gate.py`, `integration/test_real_backend.py::test_realtime_preempts_running_standard_generation[token|none]`; M3 A/B in ROOT_CAUSE_ANALYSIS Finding 4 |

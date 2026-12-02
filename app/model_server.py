@@ -94,7 +94,8 @@ def create_app(model: str) -> FastAPI:
                 queue_ms = dl.elapsed_ms
                 t0 = time.perf_counter()
                 try:
-                    r = await asyncio.wait_for(state["backend"].generate(req.prompt, req.max_tokens, stop),
+                    r = await asyncio.wait_for(state["backend"].generate(req.prompt, req.max_tokens, stop,
+                                                                             {"tier": req.tier}),
                                                timeout=max(0.001, dl.remaining_s))
                 except asyncio.TimeoutError:
                     stop.set()
@@ -110,7 +111,8 @@ def create_app(model: str) -> FastAPI:
                 state["completed"] += 1
             return {"text": r.text, "prompt_tokens": r.prompt_tokens, "completion_tokens": r.completion_tokens,
                     "ttft_ms": r.ttft_ms, "finish_reason": r.finish_reason, "server_queue_ms": queue_ms,
-                    "server_exec_ms": exec_ms}
+                    "server_exec_ms": exec_ms, "gpu_wait_ms": getattr(r, "gpu_wait_ms", 0.0),
+                    "yields": getattr(r, "yields", 0)}
         except asyncio.CancelledError:
             stop.set()
             state["cancelled"] += 1
@@ -144,7 +146,8 @@ def create_app(model: str) -> FastAPI:
     async def stats():
         return {k: v for k, v in state.items() if k not in ("backend", "stops", "sampler")} | {
             "inflight": len(state["stops"]), "running": sched.running, "queued": sched.depth(),
-            "slots": sched.slots, "reserved_realtime": sched.reserved}
+            "slots": sched.slots, "reserved_realtime": sched.reserved,
+            "gate": state["backend"].gate.stats() if hasattr(state["backend"], "gate") else None}
 
     if os.environ.get("MODEL_SERVER_TEST_HOOKS") == "1":
         @app.post("/_faults")

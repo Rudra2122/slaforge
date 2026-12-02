@@ -47,6 +47,8 @@ class GenResult:
     completion_tokens: int
     ttft_ms: float | None = None
     finish_reason: str = "length"
+    gpu_wait_ms: float = 0.0       # REAL: time spent waiting for / yielding the accelerator
+    yields: int = 0                # REAL: times this generation handed the GPU to a higher tier
 
 
 # ── tokenizers ───────────────────────────────────────────────────────────────
@@ -140,6 +142,76 @@ class SimulatedBackend:
                          finish_reason="stop" if n_out < max_tokens else "length")
 
 
+TIER_PRIORITY = {"realtime": 0, "standard": 1, "batch": 2}
+
+
+class PriorityGate:
+    """Exclusive, priority-ordered access to ONE accelerator, handed over at decode-step
+    granularity.
+
+    Found on the M3: generation ran on a single executor thread, so a realtime request that
+    got a reserved scheduler slot still waited for the whole in-flight standard generation
+    (~900 ms) before its first kernel ran; reserving the slot changed nothing. Running two
+    generations truly concurrently on one MPS device instead makes them slow each other down
+    (and multi-threaded MPS use is fragile).
+
+    Here: every generation holds the gate while it touches the device. After each decode step
+    a holder checks for a waiting request of strictly higher priority; with policy 'token' it
+    releases, the higher-priority request runs, and it re-acquires. Worst-case realtime wait is
+    one decode step (+ an unpreemptible prefill already in progress), not one whole request.
+    Equal priorities never preempt each other (no thrash); policy 'none' never yields."""
+
+    def __init__(self, policy: str = "token"):
+        self.policy = policy
+        self._cond = threading.Condition()
+        self._held = False
+        self._waiting = [0, 0, 0]
+        self.yields = 0
+        self.grants = 0
+
+    def _higher_waiting(self, prio: int) -> bool:
+        return any(self._waiting[p] for p in range(prio))
+
+    def acquire(self, prio: int, stop: threading.Event | None = None) -> None:
+        with self._cond:
+            self._waiting[prio] += 1
+            try:
+                while self._held or self._higher_waiting(prio):
+                    self._cond.wait(0.05)
+            finally:
+                self._waiting[prio] -= 1
+            self._held = True
+            self.grants += 1
+
+    def release(self) -> None:
+        with self._cond:
+            self._held = False
+            self._cond.notify_all()
+
+    def should_yield(self, prio: int) -> bool:
+        return self.policy == "token" and self._higher_waiting(prio)   # racy read is fine: re-checked
+
+    def yield_to_higher(self, prio: int) -> None:
+        with self._cond:
+            if not (self.policy == "token" and self._higher_waiting(prio)):
+                return
+            self.yields += 1
+            self._held = False
+            self._cond.notify_all()
+            self._waiting[prio] += 1
+            try:
+                while self._held or self._higher_waiting(prio):
+                    self._cond.wait(0.05)
+            finally:
+                self._waiting[prio] -= 1
+            self._held = True
+            self.grants += 1
+
+    def stats(self) -> dict:
+        return {"policy": self.policy, "yields": self.yields, "grants": self.grants,
+                "waiting": dict(zip(TIER_PRIORITY, self._waiting)), "held": self._held}
+
+
 class RealBackend:
     """HF transformers backend. One dedicated thread per model so generation never
     blocks the event loop and concurrency is bounded by the scheduler, not by a
@@ -148,7 +220,8 @@ class RealBackend:
     (at token granularity)."""
     mode = BackendMode.REAL
 
-    def __init__(self, name: str, model_id: str, context_tokens: int):
+    def __init__(self, name: str, model_id: str, context_tokens: int, max_concurrency: int = 1,
+                 preempt_policy: str = "token"):
         from transformers import AutoModelForCausalLM, AutoTokenizer  # type: ignore
         import torch  # type: ignore
 
@@ -164,13 +237,17 @@ class RealBackend:
         self.load_seconds = time.perf_counter() - t0
         self.eos_id = self._tok.eos_token_id
         self.weight_bytes = sum(p.numel() * p.element_size() for p in self._model.parameters())
-        self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"gen-{name}")
+        # One thread per scheduler slot so a reserved realtime slot actually gets a thread;
+        # the PriorityGate (not the pool size) serialises device access.
+        self._pool = ThreadPoolExecutor(max_workers=max(1, max_concurrency), thread_name_prefix=f"gen-{name}")
+        self.gate = PriorityGate(preempt_policy)
         self.tokenizer = self
 
     def count(self, text: str) -> int:
         return len(self._tok(text, add_special_tokens=True)["input_ids"])
 
-    def _generate_sync(self, prompt: str, max_tokens: int, stop: threading.Event) -> GenResult:
+    def _generate_sync(self, prompt: str, max_tokens: int, stop: threading.Event,
+                       tier: str = "standard") -> GenResult:
         import torch  # type: ignore
         from transformers import StoppingCriteria, StoppingCriteriaList  # type: ignore
 
@@ -179,22 +256,39 @@ class RealBackend:
         if n_in + max_tokens > self.context_tokens:
             raise BackendError("context_overflow")  # validated earlier; defence in depth
         first = {}
+        prio = TIER_PRIORITY.get(tier, 1)
+        gate = self.gate
+        acc = {"wait": 0.0, "yields": 0}
         t0 = time.perf_counter()
 
         class _Stop(StoppingCriteria):
             def __call__(self, input_ids, scores, **kw):
                 if "t" not in first:
                     first["t"] = time.perf_counter()
+                if not stop.is_set() and gate.should_yield(prio):
+                    w0 = time.perf_counter()
+                    gate.yield_to_higher(prio)          # hand the GPU over between tokens
+                    acc["wait"] += time.perf_counter() - w0
+                    acc["yields"] += 1
                 return stop.is_set()
 
-        with torch.inference_mode():
-            out = self._model.generate(**{k: v.to(self._device) for k, v in enc.items()},
-                                       max_new_tokens=max_tokens, do_sample=False,
-                                       stopping_criteria=StoppingCriteriaList([_Stop()]),
-                                       eos_token_id=self.eos_id,
-                                       pad_token_id=self._tok.pad_token_id if self._tok.pad_token_id is not None
-                                       else self.eos_id)
-        gen_ids = out[0][n_in:].tolist()
+        w0 = time.perf_counter()
+        gate.acquire(prio)
+        acc["wait"] += time.perf_counter() - w0
+        try:
+            if stop.is_set():                            # deadline passed while waiting for the GPU
+                return GenResult(text="", prompt_tokens=n_in, completion_tokens=0, ttft_ms=None,
+                                 finish_reason="cancelled", gpu_wait_ms=acc["wait"] * 1000)
+            with torch.inference_mode():
+                out = self._model.generate(**{k: v.to(self._device) for k, v in enc.items()},
+                                           max_new_tokens=max_tokens, do_sample=False,
+                                           stopping_criteria=StoppingCriteriaList([_Stop()]),
+                                           eos_token_id=self.eos_id,
+                                           pad_token_id=self._tok.pad_token_id if self._tok.pad_token_id is not None
+                                           else self.eos_id)
+            gen_ids = out[0][n_in:].tolist()             # device sync: still holding the gate
+        finally:
+            gate.release()
         # billable completion tokens = generated ids (EOS included if produced; padding excluded)
         pad = self._tok.pad_token_id
         while gen_ids and pad is not None and pad != self.eos_id and gen_ids[-1] == pad:
@@ -204,11 +298,13 @@ class RealBackend:
             "stop" if gen_ids and gen_ids[-1] == self.eos_id else "length")
         ttft = (first["t"] - t0) * 1000 if "t" in first else None
         return GenResult(text=text, prompt_tokens=n_in, completion_tokens=len(gen_ids),
-                         ttft_ms=ttft, finish_reason=finish)
+                         ttft_ms=ttft, finish_reason=finish, gpu_wait_ms=acc["wait"] * 1000,
+                         yields=acc["yields"])
 
     async def generate(self, prompt: str, max_tokens: int, stop: threading.Event, ctx: dict | None = None) -> GenResult:
         loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(self._pool, self._generate_sync, prompt, max_tokens, stop)
+        tier = (ctx or {}).get("tier", "standard")
+        return await loop.run_in_executor(self._pool, self._generate_sync, prompt, max_tokens, stop, tier)
 
 
 class RemoteBackend:
@@ -283,4 +379,5 @@ def build_backend(name: str):
         return SimulatedBackend(name, p, settings.sim_failure_rate, seed)
     model_id = settings.small_model_id if name == "small" else settings.large_model_id
     ctx = settings.small_context_tokens if name == "small" else settings.large_context_tokens
-    return RealBackend(name, model_id, ctx)
+    slots = settings.small_slots if name == "small" else settings.large_slots
+    return RealBackend(name, model_id, ctx, max_concurrency=slots, preempt_policy=settings.preempt_policy)

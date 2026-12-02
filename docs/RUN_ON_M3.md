@@ -34,6 +34,20 @@ python benchmarks/run_bench.py --target v2 --label m3_real_qwen --model-servers 
 Start with tiny rates: a 1.5B model on an M3 runs only a few requests per second. Increase the rate until
 `summary.md` shows deadline misses; that is the real capacity envelope.
 
+
+### 1b. Token-level preemption A/B (ROOT_CAUSE_ANALYSIS Finding 4)
+Same workload, only `PREEMPT_POLICY` differs:
+```bash
+for P in none token; do
+python benchmarks/run_bench.py --target v2 --label m3_real_preempt_$P --model-servers --workers 2 \
+  --rate realtime=0.3 --rate standard=0.3 --max-tokens realtime=16 --max-tokens standard=64 \
+  --duration 180 --monitor 5 --power \
+  --env BACKEND_MODE=real --env SMALL_MODEL_ID=Qwen/Qwen2.5-0.5B-Instruct \
+  --env LARGE_MODEL_ID=Qwen/Qwen2.5-1.5B-Instruct \
+  --env SMALL_SLOTS=2 --env LARGE_SLOTS=1 --env REALTIME_RESERVED_SLOTS=1 --env PREEMPT_POLICY=$P
+done
+```
+
 ## 2. Model quality vs latency/cost (item 18)
 ```bash
 python -m app.model_server --model small --port 8201 &   # with the env from step 1

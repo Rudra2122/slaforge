@@ -66,6 +66,10 @@ class Settings(BaseSettings):
     small_slots: int = 8
     large_slots: int = 4
     realtime_reserved_slots: int = 2  # per model, only realtime may use these
+    # REAL backend, single accelerator: 'token' = a lower-tier generation hands the GPU to a
+    # waiting higher-tier request at the next decode step (token-level preemption);
+    # 'none' = run-to-completion (the pre-fix behaviour; ablation baseline).
+    preempt_policy: str = Field("token", pattern="^(token|none)$")
     queue_capacity_per_tier: int = 64
     global_max_inflight: int = 256
     # 'tiered' = reserved realtime slots + strict realtime priority + DRR(standard, batch)
