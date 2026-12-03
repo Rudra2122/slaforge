@@ -43,27 +43,30 @@ class GenerateReq(BaseModel):
 
 
 def create_app(model: str) -> FastAPI:
-    app = FastAPI(title=f"slaforge-model-{model}")
+    from contextlib import asynccontextmanager
     state = {"backend": None, "loads": 0, "stops": {}, "completed": 0, "cancelled": 0, "expired": 0,
              "rejected": 0, "failed": 0, "started_at": time.time()}
     slots = settings.small_slots if model == "small" else settings.large_slots
     sched = ModelScheduler(model, slots, min(settings.realtime_reserved_slots, slots - 1),
                            settings.queue_capacity_per_tier, fifo=settings.scheduler_policy == "fifo")
 
-    @app.on_event("startup")
-    async def _load():
+    @asynccontextmanager
+    async def lifespan(_app):
         from app.telemetry.tracing import init_tracing
         init_tracing(f"slaforge-model-{model}")
         state["backend"] = build_backend(model)
         state["loads"] += 1
         from app.telemetry.resources import ResourceSampler
         state["sampler"] = asyncio.create_task(ResourceSampler(f"model_{model}").run())
+        try:
+            yield
+        finally:
+            sched.close()
+            for ev in state["stops"].values():
+                ev.set()
+            state["sampler"].cancel()
 
-    @app.on_event("shutdown")
-    async def _close():
-        sched.close()
-        for ev in state["stops"].values():
-            ev.set()
+    app = FastAPI(title=f"slaforge-model-{model}", lifespan=lifespan)
 
     @app.post("/generate")
     async def generate(req: GenerateReq, request: Request):

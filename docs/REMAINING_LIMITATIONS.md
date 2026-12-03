@@ -1,19 +1,19 @@
 # Remaining limitations (honest list)
 
 No distributed system is "fail-proof". This lists what V2 does **not** guarantee and what has **not** been measured.
-Everything in the plan is now implemented and tested; the gaps below are about **evidence that needs hardware this
-sandbox doesn't have**, plus a few design limits.
+Everything in the plan is implemented and tested, and the hardware items have now been measured on my M3. The gaps below are what those runs did *not* show, plus design limits.
 
-## Implemented, but measured only in the Linux sandbox (needs the M3 — see RUN_ON_M3.md)
-| Item | What exists | What's missing |
+## Evidence status after the M3 runs (see M3_RESULTS.md)
+| Item | Measured | Still missing |
 |---|---|---|
-| Real models (3, 16, 17) | `RealBackend` + separate model server, exercised end-to-end with a **real trained BPE tokenizer and a tiny random-weight Llama** (billing from actual token IDs, early EOS, cancellation, context limits) | Latency/throughput of real Qwen 0.5B/1.5B. Hugging Face downloads are blocked in the sandbox. |
-| Quality eval (18) | 50-item suite, deterministic scorers, paired-bootstrap decision rule, human review sheet; pipeline run against real-mode model servers | Real scores. The tiny fixture scores 0 by design. No human review done yet. |
-| Power (35) | powermetrics collector, energy integrator, Prometheus exporter, `--power` in the harness | Any real power sample. Parsed only against **synthetic** plists. |
-| Thermal (36) | windowed analysis with competing-explanation checks; plugged into the investigator | Real thermal data. Tested on **synthetic** series. |
-| CompilerBench priors (37) | reads CompilerBench's real `results.json` schema, refuses other hardware/backends | A real CompilerBench LLM run on the M3 (tested on a schema-exact **synthetic** fixture). |
-| Soak (33) | Two 30-min soaks on the separated architecture. Attempt 1 found 2 bugs plus an unexplained commit slowdown; attempt 2 (fixed) was valid and stable | A 2–4 h soak, any soak with real models, and the cause of attempt 1's slow commits (not instrumented then; it is now). |
-| V0 baseline (1) | `v0-reconstructed` tag | The original V0 isn't in any history; the reconstruction can't recover the historical 44 req/s run. |
+| Real models (3, 16, 17) | Qwen 0.5B/1.5B on the M3: latency, token-ID billing, the preemption A/B, 30-min sustained run | Throughput at higher rates (only ~0.6 rps tested; one fanless laptop GPU) |
+| Quality eval (18) | 50 items, 0.5B vs 1.5B: +0.16 (CI +0.04 to +0.28) | Human review. 10 items per family. Summarization ROUGE-L doesn't discriminate at this answer length |
+| Power (35) | 30 min: 3.5 J/compliant request, 88 mJ/token, 98 % sample coverage | Wall power; per-tenant attribution (by design not attempted); the early-vs-late power drop is unexplained |
+| Thermal (36) | 30 min at ~2 W: `no_degradation` | Heavy sustained load on the fanless Air |
+| Realtime on a shared GPU | Token-level handover: realtime 94.6 % over 30 min vs 92.9 % running alone | An in-progress prefill can't be preempted; 16 tokens in 400 ms is near the M3's floor |
+| CompilerBench priors (37) | — | A real CompilerBench LLM run on the M3 (tested on a schema-exact synthetic fixture) |
+| Soak (33) | Sandbox 30 min ×2; **M3 3 h, 863,015 requests, 0 errors** (simulated models) | A soak with real models; the cause of sandbox soak attempt 1's slow commits |
+| V0 baseline (1) | `v0-reconstructed` tag | The original V0 isn't in any history; the reconstruction can't recover the historical 44 req/s run |
 
 ## Guarantees with stated limits
 - **Revocation:** immediate, including under the stale-write-back race (versioned cache, see CONSISTENCY_MODEL). The only remaining window: if Redis is unreachable *at the moment of rotation*, entries already cached can live up to `AUTH_CACHE_TTL_S` (30 s). `STRICT_REVOCATION=true` removes the cache entirely.
@@ -25,6 +25,7 @@ sandbox doesn't have**, plus a few design limits.
 - **Full reconciliation audit** is O(n): ≈5.7 s at 10M rows. Run it hourly; the per-window check (36 ms at 10M) is what runs often.
 - **Hot billing row:** every request updates its tenant's single billing-period row (twice), so one tenant's write throughput is bounded by ~1/commit latency. Fine at the measured loads (lock waits ≈ 0 in soak 2); striped counters would be needed for very hot tenants.
 - **Single node.** Not highly available.
+- **Single accelerator per model server:** generations are serialised on the GPU by design (PriorityGate). That protects realtime but caps throughput at one generation at a time per model.
 - **Durability costs capacity:** on the 2-vCPU sandbox V2 sustains ~200 rps vs V1's ~300 rps (experiment A).
 - **Tracing** exporters: `console`, `memory`, `otlp`. Only `memory` (tests) and `none` were exercised.
 

@@ -83,7 +83,7 @@ An item is ✅ only if a test **exists and was executed** against real Postgres 
 | Readiness reflects dependency failure | ✅ | `::test_readiness_reports_dependency_failure` |
 | DB pool exhaustion → 503, not 500 | ✅ | `::test_db_pool_exhaustion_is_503_not_500` (regression for the one 500 seen in experiment A) |
 | Real-model tokenizer counts (code, multilingual, special tokens, EOS) | ✅ | `integration/test_real_backend.py`: real trained BPE tokenizer + tiny HF Llama; billing == token IDs incl. BOS; early EOS; cancellation; API→model server→ledger. Not yet with Qwen weights |
-| Model quality evaluation | 🟡 | harness + scorers tested (`unit/test_quality_scorers.py`), pipeline run against real-mode servers; real-model scores need the M3 |
+| Model quality evaluation | ✅ | scorers unit-tested; M3: 0.5B vs 1.5B on 50 items, +0.16 (CI +0.04 to +0.28), `results/quality/m3_qwen05_vs_15`. Human review still pending |
 
 ## Telemetry and benchmarking
 | Scenario | Status | Test |
@@ -92,9 +92,9 @@ An item is ✅ only if a test **exists and was executed** against real Postgres 
 | Bounded label cardinality | ✅ | `integration/...::test_metrics_labels_are_bounded`, `unit/...::test_routing_reason_cardinality_is_bounded` |
 | Regression gate catches: latency regression, lower capacity, fast errors, missing/NaN data, corrupt CSV, low samples, incompatible baseline | ✅ | `performance/test_regression_gate.py` (11 tests) |
 | Generator-bottleneck detection | ✅ | `openloop.py` flags runs with dispatch-lag p99 ≥ 50 ms as invalid |
-| Power parser / integrator / exporter | 🟡 | `performance/test_power_parsing.py` on a **synthetic** plist; never run on an M3 |
+| Power parser / integrator / exporter | ✅ | synthetic plist tests + M3 30-min run: 98 % sample coverage, 3.5 J/request, 88 mJ/token (`…171526Z_m3_sustained_30min/power.json`) |
 | Soak | ✅ 30 min / ❌ 2–4 h | Attempt 1 found 2 bugs (fixed, regression-tested); attempt 2: 143,538 requests, valid, bounded memory/backlog, exact reconciliation (`results/soak/`, `results/soak_attempt1/`). Multi-hour not run |
-| Thermal | 🟡 | analysis + competing-explanation logic tested on synthetic series (`performance/test_thermal_analysis.py`); no real thermal data |
+| Thermal | ✅ | synthetic-series tests + M3 30-min run: `no_degradation` at ~2 W. Heavy-load thermal not measured |
 | Histogram percentile vs raw error | ✅ | `results/histogram_error/`: V2 buckets p95 error ≤10%; V1 buckets on the same data +454% |
 | OpenTelemetry distributed tracing | ✅ | `performance/test_tracing.py`: span tree, tail sampling keeps errors, trace continues into the persistence worker, no prompt/key leakage |
 | Separate model-server process | ✅ | `integration/test_model_server.py`: loaded once, cancel propagates, server-side deadline, reserved realtime slot under batch flood, server down → controlled 502 |
