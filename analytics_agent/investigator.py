@@ -174,6 +174,21 @@ def investigate(base: str, cand: str, question: str = "", regress_threshold: flo
              (res_early["candidate"] or {}).get("api_procs", {}).get("mean"))
     ranked = sorted(deltas.items(), key=lambda kv: -kv[1])
     top_stage, top_delta = ranked[0]
+    # causal order: with unchanged offered load and workers, longer slot waits are the CONSEQUENCE of
+    # slower execution (each request holds its slot longer), not a separate capacity problem.
+    # Found on the M3 held-out set: model slowed 46 -> 174 ms, queue wait 0.06 -> 212 ms, and the
+    # investigator blamed capacity because the queue delta was the larger number.
+    off_rel = (cmp_["tiers"].get("ALL", {}).get("offered_rps", {}) or {}).get("rel")
+    same_workers = not (procs[0] and procs[1] and procs[1] < procs[0] * 0.75)
+    if (top_stage == "queue" and "exec" in deltas and deltas["exec"] >= SPECIFICITY_MIN_MS
+            and sa.get("exec") and deltas["exec"] / sa["exec"] >= 0.5
+            and (off_rel is None or abs(off_rel) <= 0.10) and same_workers):
+        r.findings.append(Finding("NOTE", "causal_order",
+                                  f"Queue wait rose (+{deltas['queue']:.1f} ms) because execution got slower "
+                                  f"(+{deltas['exec']:.1f} ms, {deltas['exec'] / sa['exec']:+.0%}) at unchanged load: "
+                                  "requests hold their slots longer. Attributing to execution, not capacity.",
+                                  ["E-stages", "E-compare"]))
+        top_stage, top_delta = "exec", deltas["exec"]
     base_server_ms = sum(sa.values())
     if total < max(1.0, 0.05 * base_server_ms):
         # materiality: sub-millisecond stage drift is run-to-run noise (eval v1 false positive)

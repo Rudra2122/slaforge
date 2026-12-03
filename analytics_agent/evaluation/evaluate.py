@@ -63,10 +63,15 @@ LABELS = {  # expected (top_cause, strongest allowed class)
 }
 
 
-def generate(root: str, seed: int = 7, repeat_seed: int = 1) -> None:
+def generate(root: str, seed: int = 7, repeat_seed: int = 1, overload_batch_rps: float = 75,
+             gen_procs: int = 1) -> None:
+    # overload_batch_rps is hardware-dependent: 75 rps overloads the 2-vCPU sandbox but not an
+    # 8-core M3. A scenario whose fault doesn't manifest is reported as such (see manifested()).
     for name, extra in INCIDENTS.items():
         if extra == "overload":
-            args = ["--rate", "realtime=15", "--rate", "standard=40", "--rate", "batch=75"]
+            args = ["--rate", "realtime=15", "--rate", "standard=40", "--rate", f"batch={overload_batch_rps:g}"]
+            if gen_procs > 1:
+                args += ["--gen-procs", str(gen_procs)]
         else:
             args = W + extra
         cmd = [sys.executable, "benchmarks/run_bench.py", "--target", "v2", "--label", f"inc_{name}",
@@ -115,13 +120,38 @@ def derive(root: str, out: str) -> dict[str, str]:
     return d
 
 
+def manifested(base: str, cand: str) -> bool:
+    """Ground truth independent of the investigator: did the injected fault change anything a user
+    would see? (any tier p95/p99 up >15 %, or success rate down >1 point). Uses only the raw
+    load summaries."""
+    a = json.load(open(os.path.join(base, "load_summary.json")))["summary"]
+    b = json.load(open(os.path.join(cand, "load_summary.json")))["summary"]
+    for t in a:
+        if t not in b:
+            continue
+        for k in ("p95_ms", "p99_ms"):
+            if a[t].get(k) and b[t].get(k) is not None and (b[t][k] - a[t][k]) / a[t][k] > 0.15:
+                return True
+        if a[t].get("success_rate") and b[t].get("success_rate") is not None and \
+                a[t]["success_rate"] - b[t]["success_rate"] > 0.01:
+            return True
+    return False
+
+
 def evaluate(root: str) -> dict:
     base = find(root, "baseline")
     cands = {n: find(root, n) for n in LABELS if n in INCIDENTS}
     cands.update(derive(root, os.path.join(root, "_derived")))
-    results, correct = {}, 0
+    results, correct, skipped = {}, 0, []
     for name, (want_cause, want_class) in LABELS.items():
         rep = investigate(base, cands[name])
+        if want_cause is not None and name in INCIDENTS and not manifested(base, cands[name]):
+            # the injected fault didn't show up in the data: not a test of the investigator
+            skipped.append(name)
+            results[name] = {"pass": None, "manifested": False, "expected": [want_cause, want_class],
+                             "top_cause": rep.top_cause, "status": rep.status,
+                             "statements": [f"[{f.kind}] {f.statement}" for f in rep.findings]}
+            continue
         j = to_json(rep)
         classes = {f["kind"] for f in j["findings"]}
         causes = {f["category"] for f in j["findings"] if f["kind"] in ("POSSIBLE_CAUSE", "CONFIRMED_CAUSE")}
@@ -143,7 +173,9 @@ def evaluate(root: str) -> dict:
         results[name] = {"pass": bool(ok), "expected": [want_cause, want_class], "top_cause": rep.top_cause,
                          "status": rep.status, "classes": sorted(classes),
                          "statements": [f"[{f['kind']}] {f['statement']}" for f in j["findings"]]}
-    return {"accuracy": correct / len(LABELS), "passed": correct, "total": len(LABELS), "scenarios": results}
+    total = len(LABELS) - len(skipped)
+    return {"accuracy": correct / total if total else None, "passed": correct, "total": total,
+            "not_manifested": skipped, "scenarios": results}
 
 
 def main():
@@ -152,14 +184,17 @@ def main():
     ap.add_argument("--generate", action="store_true")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--repeat-seed", type=int, default=1)
+    ap.add_argument("--overload-batch-rps", type=float, default=75, help="batch rate for batch_overload (hardware-dependent)")
+    ap.add_argument("--gen-procs", type=int, default=1, help="generator processes for the overload scenario")
     a = ap.parse_args()
     if a.generate:
-        generate(a.root, a.seed, a.repeat_seed)
+        generate(a.root, a.seed, a.repeat_seed, a.overload_batch_rps, a.gen_procs)
     res = evaluate(a.root)
     json.dump(res, open(os.path.join(a.root, "evaluation.json"), "w"), indent=1)
     print(json.dumps({k: v for k, v in res.items() if k != "scenarios"}, indent=1))
     for n, r in res["scenarios"].items():
-        print(("PASS " if r["pass"] else "FAIL ") + n, r["top_cause"], r["classes"])
+        tag = "SKIP (fault did not manifest) " if r["pass"] is None else ("PASS " if r["pass"] else "FAIL ")
+        print(tag + n, r["top_cause"], r.get("classes", r.get("status")))
 
 
 if __name__ == "__main__":
