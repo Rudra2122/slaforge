@@ -37,7 +37,8 @@ def write_summary_md(run_dir: str) -> None:
              f"- hardware: {hw.get('cpu_brand', hw.get('processor'))}, {hw.get('cpu_count')} CPUs, {hw['system']}"
              f" (fingerprint {hw['fingerprint']})",
              f"- workload: {m['workload']}",
-             f"- **valid: {m['valid']}** {'; '.join(m['invalid_reasons'])}", "",
+             f"- **valid: {m['valid']}** {'; '.join(m['invalid_reasons'])}",
+             *([f"- **saturated:** {m['saturation_note']}"] if m.get("saturated") else []), "",
              "Latency percentiles are client-side and measured from the *intended* send time "
              "(coordinated-omission corrected).", "", table(run_dir), ""]
     rp = os.path.join(run_dir, "reconciliation.json")

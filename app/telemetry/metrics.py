@@ -25,7 +25,8 @@ from prometheus_client import (
 LATENCY_BUCKETS_S = [0.001, 0.002, 0.005, 0.010, 0.015, 0.020, 0.025, 0.030, 0.050, 0.075,
                      0.100, 0.150, 0.200, 0.300, 0.400, 0.500, 0.750, 1.0, 2.0, 5.0]
 
-REQUESTS_RECEIVED = Counter("slaforge_requests_received_total", "Inference requests received", ["tier"])
+REQUESTS_RECEIVED = Counter("slaforge_requests_received_total",
+                            "Authenticated inference requests received (auth rejections are not counted)", ["tier"])
 ADMISSION_REJECTED = Counter("slaforge_admission_rejected_total", "Rejected before admission",
                              ["tier", "reason"])
 REQUESTS_TERMINAL = Counter("slaforge_requests_terminal_total", "Admitted requests by terminal outcome",

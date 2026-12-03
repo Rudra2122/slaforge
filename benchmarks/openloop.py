@@ -49,6 +49,7 @@ class Rec:
     model: str = ""
     server_e2e_ms: float = -1.0
     deadline_met: int = -1
+    created_s: float = -1.0   # when the dispatch loop created the request (before the in-flight cap)
 
 
 def schedule(rates: dict[str, float], duration: float, seed: int, poisson: bool) -> list[tuple[float, str]]:
@@ -109,7 +110,7 @@ async def run(host: str, path: str, keys: dict[str, str], rates: dict[str, float
             now = time.perf_counter() - t0
             if at > now:
                 await asyncio.sleep(at - now)
-            rec = Rec(tier=tier, intended_s=at)
+            rec = Rec(tier=tier, intended_s=at, created_s=time.perf_counter() - t0)
             recs.append(rec)
             body = {"prompt": rng.choice(PROMPTS), "max_tokens": MAX_TOKENS[tier]}
             tasks.append(asyncio.create_task(fire(rec, body, {"X-API-Key": keys[tier]})))
@@ -141,6 +142,12 @@ def summarize(recs: list[Rec], duration: float, deadlines: dict[str, int]) -> di
         lat_co = [(r.done_s - r.intended_s) * 1000 for r in ok]
         lat_sent = [(r.done_s - r.sent_s) * 1000 for r in ok]
         lag = [(r.sent_s - r.intended_s) * 1000 for r in rs]
+        # split the lag: the generator's own loop falling behind (harness problem -> invalid run)
+        # vs. waiting for an in-flight slot because responses aren't coming back (the SERVER is
+        # saturated; CO-corrected latency still counts this wait, so the run stays valid)
+        has_c = [r for r in rs if r.created_s >= 0]
+        loop_lag = [(r.created_s - r.intended_s) * 1000 for r in has_c]
+        cap_wait = [(r.sent_s - r.created_s) * 1000 for r in has_c]
         # client-observed, CO-corrected latency vs the tier deadline (batch: no latency objective)
         dl = deadlines.get(tier)
         compliant = [r for r in ok if (r.done_s - r.intended_s) * 1000 <= dl] if dl else ok
@@ -162,6 +169,7 @@ def summarize(recs: list[Rec], duration: float, deadlines: dict[str, int]) -> di
             "p999_ms": pct(lat_co, .999),
             "p95_ms_from_send": pct(lat_sent, .95), "p99_ms_from_send": pct(lat_sent, .99),
             "dispatch_lag_p99_ms": pct(lag, .99), "dispatch_lag_max_ms": max(lag) if lag else None,
+            "loop_lag_p99_ms": pct(loop_lag, .99), "inflight_cap_wait_p99_ms": pct(cap_wait, .99),
             "server_e2e_p95_ms": pct([r.server_e2e_ms for r in ok if r.server_e2e_ms >= 0], .95),
             "models": {m: sum(1 for r in ok if r.model == m) for m in sorted({r.model for r in ok})},
             "errors": errs,
@@ -175,17 +183,18 @@ def write_raw(recs: list[Rec], path: str) -> None:
     with gzip.open(path, "wt", newline="") as f:
         w = csv.writer(f)
         w.writerow(["tier", "intended_s", "sent_s", "done_s", "status", "error", "model", "server_e2e_ms",
-                    "deadline_met"])
+                    "deadline_met", "created_s"])
         for r in recs:
             w.writerow([r.tier, f"{r.intended_s:.6f}", f"{r.sent_s:.6f}", f"{r.done_s:.6f}", r.status, r.error,
-                        r.model, f"{r.server_e2e_ms:.3f}", r.deadline_met])
+                        r.model, f"{r.server_e2e_ms:.3f}", r.deadline_met, f"{r.created_s:.6f}"])
 
 
 def read_raw(path: str) -> list[Rec]:
     with gzip.open(path, "rt", newline="") as f:
         return [Rec(tier=r["tier"], intended_s=float(r["intended_s"]), sent_s=float(r["sent_s"]),
                     done_s=float(r["done_s"]), status=int(r["status"]), error=r["error"], model=r["model"],
-                    server_e2e_ms=float(r["server_e2e_ms"]), deadline_met=int(r["deadline_met"]))
+                    server_e2e_ms=float(r["server_e2e_ms"]), deadline_met=int(r["deadline_met"]),
+                    created_s=float(r.get("created_s") or -1.0))
                 for r in csv.DictReader(f)]
 
 
@@ -283,11 +292,17 @@ def main() -> None:
     from app.sla.contracts import CONTRACTS
     deadlines = {t.value: c.deadline_ms for t, c in CONTRACTS.items() if t.value != "batch"}
     summ = summarize(recs, a.duration, deadlines)
-    lag99 = summ["ALL"]["dispatch_lag_p99_ms"] or 0
+    allm = summ["ALL"]
+    loop99 = allm["loop_lag_p99_ms"] if allm["loop_lag_p99_ms"] is not None else (allm["dispatch_lag_p99_ms"] or 0)
+    cap99 = allm["inflight_cap_wait_p99_ms"] or 0
     gen["generator_cpu_util"] = gen["generator_cpu_s"] / a.duration
     gen.setdefault("procs", 1)
-    gen["valid"] = lag99 < 50.0
-    gen["invalid_reason"] = "" if gen["valid"] else f"generator dispatch lag p99 {lag99:.1f} ms >= 50 ms"
+    gen["valid"] = loop99 < 50.0
+    gen["invalid_reason"] = "" if gen["valid"] else f"generator loop lag p99 {loop99:.1f} ms >= 50 ms (add --gen-procs)"
+    gen["saturated"] = cap99 >= 50.0
+    gen["saturation_note"] = (f"server saturated: requests waited up to p99 {cap99:.0f} ms for one of "
+                              f"{a.max_inflight} in-flight slots (latency still counted from intended send)"
+                              if gen["saturated"] else "")
     write_raw(recs, os.path.join(a.out, "raw_requests.csv.gz"))
     json.dump({"summary": summ, "generator": gen, "rates": rates, "seed": a.seed, "duration_s": a.duration,
                "max_tokens": MAX_TOKENS, "procs": a.procs,

@@ -4,7 +4,7 @@ Rules: units in seconds; labels are closed enums only (`tier`∈3, `model`∈{sm
 
 | Metric | Type | Labels | Question it answers | Independent check |
 |---|---|---|---|---|
-| `slaforge_requests_received_total` | counter | tier | offered load reaching the handler | = client offered − connection errors (reconciliation.json) |
+| `slaforge_requests_received_total` | counter | tier | authenticated requests reaching the handler (401 / `auth_unavailable` rejections are not counted) | between client offered − auth rejections − connection errors and client offered − auth rejections (reconciliation.json) |
 | `slaforge_admission_rejected_total` | counter | tier, reason | why load was shed before admission | client 4xx/503 breakdown |
 | `slaforge_requests_terminal_total` | counter | tier, model, outcome | what happened to admitted work | = `request_events` by state |
 | `slaforge_deadline_misses_total` | counter | tier, kind | SLA breaches | = `sla_breaches` rows |

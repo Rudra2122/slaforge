@@ -305,10 +305,15 @@ def main() -> None:
             client_ok = load["summary"]["ALL"]["success"]
             client_offered = load["summary"]["ALL"]["offered"]
             client_conn_err = load["summary"]["ALL"]["connection_errors"]
+            # requests rejected by authentication (401, or 503 auth_unavailable when the credential
+            # store is unreachable under overload) never reach the handler that counts "received"
+            client_auth_rej = sum(v for k, v in (load["summary"]["ALL"].get("errors") or {}).items()
+                                  if k.startswith("401:") or ":auth_" in k)
             recon = {
                 "client_success": client_ok, "db_completed": db.get("COMPLETED", 0),
                 "prometheus_completed": prom_completed, "ledger_rows": ledger_rows,
                 "client_offered": client_offered, "prometheus_received": prom_received,
+                "client_auth_rejected": client_auth_rej,
                 "db_states": db, "analytics_rows": analytics, "dead_letters": dead,
                 "db_nonterminal": sum(v for k, v in db.items() if k in ("ADMITTED", "QUEUED", "RUNNING")),
                 "ledger_reconciliation": rep,
@@ -318,9 +323,11 @@ def main() -> None:
                     "db_completed == ledger_rows": db.get("COMPLETED", 0) == ledger_rows,
                     "analytics_rows == terminal_rows": analytics == sum(db.values()),
                     # a connection error may happen before OR after the server received the request
-                    # (e.g. the worker was SIGKILLed mid-request), so received is a range, not a point
-                    "client_offered - conn_errors <= prometheus_received <= client_offered":
-                        client_offered - client_conn_err <= prom_received <= client_offered,
+                    # (e.g. the worker was SIGKILLed mid-request), so received is a range, not a point.
+                    # Auth rejections are excluded: "received" counts authenticated requests.
+                    "client_offered - auth_rejected - conn_errors <= prometheus_received <= client_offered - auth_rejected":
+                        client_offered - client_auth_rej - client_conn_err <= prom_received
+                        <= client_offered - client_auth_rej,
                     "no_nonterminal_requests": all(k not in db for k in ("ADMITTED", "QUEUED", "RUNNING")),
                     "ledger_ok": rep.get("ok", False),
                 },
@@ -376,6 +383,8 @@ def main() -> None:
         "config_hash": hashlib.sha256(json.dumps([sorted(a.env), sorted(a.tier_quota), a.workers,
                                                   a.quota_rpm, a.quota_concurrency]).encode()).hexdigest()[:16],
         "valid": load["generator"]["valid"] and (recon.get("all_ok", True)),
+        "saturated": bool(load["generator"].get("saturated")),
+        "saturation_note": load["generator"].get("saturation_note", ""),
         "invalid_reasons": [r for r in [load["generator"]["invalid_reason"],
                                         "" if recon.get("all_ok", True) else "reconciliation mismatch"] if r],
         "artifacts": {},

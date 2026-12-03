@@ -22,7 +22,11 @@ def runs(root: str) -> list[dict]:
         r = None
         if os.path.exists(os.path.join(d, "reconciliation.json")):
             r = json.load(open(os.path.join(d, "reconciliation.json")))
-        out.append({"dir": os.path.basename(d), "label": m["label"], "m": m, "s": s["summary"], "g": s["generator"], "r": r})
+        pw = None
+        if os.path.exists(os.path.join(d, "power.json")):
+            pw = json.load(open(os.path.join(d, "power.json")))
+        out.append({"dir": os.path.basename(d), "label": m["label"], "m": m, "s": s["summary"], "g": s["generator"], "r": r,
+                    "p": pw})
     return out
 
 
@@ -39,10 +43,17 @@ def errs(s):
     return ", ".join(f"{k}×{v}" for k, v in sorted(e.items(), key=lambda kv: -kv[1])[:3])
 
 
-def table_a(rs):
-    lines = ["| system | offered rps | success rps | success rate | p50 ms | p95 ms | p99 ms | 5xx | conn err | top errors | valid | recon |",
-             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
-    rows = [r for r in rs if r["label"].startswith("A_")]
+def validity(r):
+    v = "✅" if r["m"]["valid"] else "❌ " + "; ".join(r["m"]["invalid_reasons"])
+    if r["m"].get("saturated"):
+        v += " · saturated"
+    return v
+
+
+def table_a(rs, prefix="A_"):
+    lines = ["| system | offered rps | success rps | success rate | p50 ms | p95 ms | p99 ms | 5xx | conn err | top errors | gen loop lag p99 | in-flight wait p99 | valid | recon |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    rows = [r for r in rs if r["label"].startswith(prefix)]
     rows.sort(key=lambda r: (r["label"].split("_")[1], int(re.search(r"rps(\d+)", r["label"]).group(1))))
     for r in rows:
         a = r["s"]["ALL"]
@@ -50,7 +61,8 @@ def table_a(rs):
         recon = "—" if r["r"] is None else ("✅" if r["r"]["all_ok"] else "❌")
         lines.append(f"| {sysname} | {f(a['offered_rps'])} | {f(a['success_rps'])} | {f(a['success_rate'], 4)} | "
                      f"{f(a['p50_ms'])} | {f(a['p95_ms'])} | {f(a['p99_ms'])} | {a['server_errors_5xx']} | "
-                     f"{a['connection_errors']} | {errs(a)} | {'✅' if r['m']['valid'] else '❌ ' + '; '.join(r['m']['invalid_reasons'])} | {recon} |")
+                     f"{a['connection_errors']} | {errs(a)} | {f(a.get('loop_lag_p99_ms'))} | "
+                     f"{f(a.get('inflight_cap_wait_p99_ms'))} | {validity(r)} | {recon} |")
     return "\n".join(lines)
 
 
@@ -85,7 +97,21 @@ def table_tier(rs, prefix):
             lines.append(f"| {r['label']} | {t} | {f(a['offered_rps'])} | {f(a['success_rps'])} | "
                          f"{f(a['sla_compliant_goodput_rps'])} | {f(a['p50_ms'])} | {f(a['p95_ms'])} | {f(a['p99_ms'])} | "
                          f"{a['admission_rejections']} | {a['server_errors_5xx']} | {a['models']} | "
-                         f"{'✅' if r['m']['valid'] else '❌'} | {recon} |")
+                         f"{validity(r)} | {recon} |")
+    return "\n".join(lines)
+
+
+def table_f(rs):
+    lines = ["| run | offered rps | p50 ms | p95 ms | p99 ms | avg SoC W | CPU clusters (mean MHz, active) |",
+             "|---|---|---|---|---|---|---|"]
+    rows = [r for r in rs if r["label"].startswith("F_")]
+    rows.sort(key=lambda r: int(re.search(r"rps(\d+)", r["label"]).group(1)))
+    for r in rows:
+        a, pw = r["s"]["ALL"], r["p"] or {}
+        cl = pw.get("cpu_clusters") or {}
+        cls = "; ".join(f"{n}: {f(v.get('mean_mhz'), 0)} MHz, {f(v.get('mean_active'), 2)}" for n, v in cl.items()) or "—"
+        lines.append(f"| {r['label']} | {f(a['offered_rps'])} | {f(a['p50_ms'])} | {f(a['p95_ms'])} | {f(a['p99_ms'])} | "
+                     f"{f(pw.get('avg_power_w'), 2)} | {cls} |")
     return "\n".join(lines)
 
 
@@ -96,11 +122,13 @@ def main(root: str) -> str:
              f"Hardware for every run below: {hw.get('cpu_brand')}, {hw.get('cpu_count')} vCPU, {hw.get('system')} "
              f"(fingerprint `{hw.get('fingerprint')}`). Load generator, API, Postgres, Redis and persistence worker "
              f"share the same machine. Not comparable to the V1 README's original 558 req/s, which used a different (closed-loop) harness.", ""]
-    for name, fn in (("A — capacity sweep (no inference work)", table_a), ("R — repeatability", table_r)):
+    for name, fn in (("A — capacity sweep (no inference work)", table_a), ("R — repeatability", table_r),
+                     ("E — capacity to the knee (multi-process generator)", lambda x: table_a(x, "E_")),
+                     ("F — latency vs load with CPU clusters", table_f)):
         t = fn(rs)
         if t.count("\n") > 1:
             parts += [f"### {name}", "", t, ""]
-    for name, p in (("B — noisy neighbour", "B"), ("C — routing ablation", "C_"), ("D — overload", "D_")):
+    for name, p in (("B — noisy neighbour", "B"), ("C — routing ablation", "C_"), ("D — overload", "D_"), ("D2 — overload (multi-process generator)", "D2_")):
         t = table_tier(rs, p)
         if t.count("\n") > 1:
             parts += [f"### {name}", "", t, ""]
