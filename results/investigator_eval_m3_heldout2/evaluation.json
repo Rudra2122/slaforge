@@ -1,0 +1,285 @@
+{
+ "accuracy": 1.0,
+ "passed": 10,
+ "total": 10,
+ "not_manifested": [
+  "worker_loss"
+ ],
+ "scenarios": {
+  "baseline_repeat": {
+   "pass": true,
+   "expected": [
+    null,
+    "no_regression_or_noise"
+   ],
+   "top_cause": null,
+   "status": "no_regression",
+   "classes": [
+    "NOTE",
+    "OBSERVED"
+   ],
+   "statements": [
+    "[NOTE] Runs are not directly comparable: workload_hash: 5e321c7760771c69 vs 8e33370e172aebbf",
+    "[OBSERVED] No tier regressed beyond 15% on p95/p99 or 5% on goodput."
+   ]
+  },
+  "redis_slowdown": {
+   "pass": true,
+   "expected": [
+    "redis_latency",
+    "CONFIRMED_CAUSE"
+   ],
+   "top_cause": "redis_latency",
+   "status": "ok",
+   "classes": [
+    "CONFIRMED_CAUSE",
+    "OBSERVED"
+   ],
+   "statements": [
+    "[OBSERVED] ALL p95_ms changed from 117.22 to 135.50 (+15.6%).",
+    "[OBSERVED] realtime p95_ms changed from 55.10 to 71.16 (+29.2%).",
+    "[OBSERVED] realtime p99_ms changed from 68.15 to 83.55 (+22.6%).",
+    "[OBSERVED] standard p95_ms changed from 82.59 to 99.62 (+20.6%).",
+    "[OBSERVED] standard p99_ms changed from 100.27 to 115.62 (+15.3%).",
+    "[OBSERVED] Stage 'admission' mean went from 0.542 ms to 16.258 ms (+15.716 ms, 95% of the server-side increase).",
+    "[OBSERVED] Stage 'reserve' mean went from 2.525 ms to 2.879 ms (+0.354 ms, 2% of the server-side increase).",
+    "[OBSERVED] Stage 'complete' mean went from 3.456 ms to 3.772 ms (+0.316 ms, 2% of the server-side increase).",
+    "[OBSERVED] Stage 'auth' mean went from 0.605 ms to 0.655 ms (+0.050 ms, 0% of the server-side increase).",
+    "[OBSERVED] Stage 'queue' mean went from 0.074 ms to 0.117 ms (+0.043 ms, 0% of the server-side increase).",
+    "[CONFIRMED_CAUSE] Redis admission script latency increased. The runs differ in exactly one configuration key (settings.fault_redis_delay_ms: 0.0 -> 15.0), which acts on the 'admission' stage that accounts for the regression (controlled single-variable comparison)."
+   ]
+  },
+  "db_slowdown": {
+   "pass": true,
+   "expected": [
+    "postgres_latency",
+    "CONFIRMED_CAUSE"
+   ],
+   "top_cause": "postgres_latency",
+   "status": "ok",
+   "classes": [
+    "CONFIRMED_CAUSE",
+    "OBSERVED"
+   ],
+   "statements": [
+    "[OBSERVED] ALL p95_ms changed from 117.22 to 147.31 (+25.7%).",
+    "[OBSERVED] ALL p99_ms changed from 150.94 to 184.21 (+22.0%).",
+    "[OBSERVED] batch p95_ms changed from 139.88 to 175.38 (+25.4%).",
+    "[OBSERVED] batch p99_ms changed from 163.50 to 201.42 (+23.2%).",
+    "[OBSERVED] realtime p95_ms changed from 55.10 to 90.57 (+64.4%).",
+    "[OBSERVED] realtime p99_ms changed from 68.15 to 106.24 (+55.9%).",
+    "[OBSERVED] standard p95_ms changed from 82.59 to 118.34 (+43.3%).",
+    "[OBSERVED] standard p99_ms changed from 100.27 to 136.69 (+36.3%).",
+    "[OBSERVED] Stage 'reserve' mean went from 2.525 ms to 19.568 ms (+17.043 ms, 49% of the server-side increase).",
+    "[OBSERVED] Stage 'complete' mean went from 3.456 ms to 20.356 ms (+16.900 ms, 49% of the server-side increase).",
+    "[OBSERVED] Stage 'queue' mean went from 0.074 ms to 0.446 ms (+0.372 ms, 1% of the server-side increase).",
+    "[OBSERVED] Stage 'auth' mean went from 0.605 ms to 0.671 ms (+0.067 ms, 0% of the server-side increase).",
+    "[OBSERVED] Stage 'admission' mean went from 0.542 ms to 0.600 ms (+0.059 ms, 0% of the server-side increase).",
+    "[CONFIRMED_CAUSE] Postgres transaction latency increased (pool wait or query time). The runs differ in exactly one configuration key (settings.fault_db_delay_ms: 0.0 -> 15.0), which acts on the 'reserve' stage that accounts for the regression (controlled single-variable comparison)."
+   ]
+  },
+  "db_pool_exhaustion": {
+   "pass": true,
+   "expected": [
+    "postgres_latency",
+    "POSSIBLE_CAUSE"
+   ],
+   "top_cause": "postgres_latency",
+   "status": "ok",
+   "classes": [
+    "OBSERVED",
+    "POSSIBLE_CAUSE"
+   ],
+   "statements": [
+    "[OBSERVED] ALL p95_ms changed from 117.22 to 3532.06 (+2913.2%).",
+    "[OBSERVED] ALL p99_ms changed from 150.94 to 3840.36 (+2444.3%).",
+    "[OBSERVED] ALL success_rate changed from 1.00 to 0.87 (-12.5%).",
+    "[OBSERVED] batch p95_ms changed from 139.88 to 3692.84 (+2540.0%).",
+    "[OBSERVED] batch p99_ms changed from 163.50 to 3863.56 (+2263.0%).",
+    "[OBSERVED] realtime p95_ms changed from 55.10 to 438.22 (+695.4%).",
+    "[OBSERVED] realtime p99_ms changed from 68.15 to 719.08 (+955.1%).",
+    "[OBSERVED] realtime success_rate changed from 1.00 to 0.40 (-59.5%).",
+    "[OBSERVED] standard p95_ms changed from 82.59 to 3367.26 (+3976.9%).",
+    "[OBSERVED] standard p99_ms changed from 100.27 to 3825.88 (+3715.5%).",
+    "[OBSERVED] standard success_rate changed from 1.00 to 0.97 (-3.5%).",
+    "[OBSERVED] Stage 'reserve' mean went from 2.525 ms to 666.700 ms (+664.175 ms, 52% of the server-side increase).",
+    "[OBSERVED] Stage 'complete' mean went from 3.456 ms to 619.705 ms (+616.249 ms, 48% of the server-side increase).",
+    "[OBSERVED] Stage 'exec' mean went from 47.701 ms to 50.863 ms (+3.162 ms, 0% of the server-side increase).",
+    "[POSSIBLE_CAUSE] Postgres connection-pool exhaustion / transaction latency. Candidate config changed settings.db_pool_size, settings.fault_db_delay_ms, consistent with this hypothesis; Config also differs in 2 key(s) (settings.db_pool_size, settings.fault_db_delay_ms), so the cause is not isolated."
+   ]
+  },
+  "model_slowdown": {
+   "pass": true,
+   "expected": [
+    "model_slowdown",
+    "CONFIRMED_CAUSE"
+   ],
+   "top_cause": "model_slowdown",
+   "status": "ok",
+   "classes": [
+    "CONFIRMED_CAUSE",
+    "OBSERVED"
+   ],
+   "statements": [
+    "[OBSERVED] ALL p95_ms changed from 117.22 to 959.71 (+718.7%).",
+    "[OBSERVED] ALL p99_ms changed from 150.94 to 1308.68 (+767.0%).",
+    "[OBSERVED] batch p95_ms changed from 139.88 to 1264.90 (+804.3%).",
+    "[OBSERVED] batch p99_ms changed from 163.50 to 1423.36 (+770.5%).",
+    "[OBSERVED] realtime p95_ms changed from 55.10 to 142.65 (+158.9%).",
+    "[OBSERVED] realtime p99_ms changed from 68.15 to 163.94 (+140.5%).",
+    "[OBSERVED] standard p95_ms changed from 82.59 to 370.19 (+348.2%).",
+    "[OBSERVED] standard p99_ms changed from 100.27 to 475.33 (+374.0%).",
+    "[OBSERVED] Stage 'exec' mean went from 47.701 ms to 172.684 ms (+124.983 ms, 52% of the server-side increase).",
+    "[OBSERVED] Stage 'queue' mean went from 0.074 ms to 115.707 ms (+115.633 ms, 48% of the server-side increase).",
+    "[OBSERVED] Stage 'complete' mean went from 3.456 ms to 3.523 ms (+0.067 ms, 0% of the server-side increase).",
+    "[OBSERVED] Stage 'admission' mean went from 0.542 ms to 0.552 ms (+0.011 ms, 0% of the server-side increase).",
+    "[CONFIRMED_CAUSE] Model execution got slower. The runs differ in exactly one configuration key (settings.sim_small_decode_ms_per_tok: 0.4 -> 1.6), which acts on the 'exec' stage that accounts for the regression (controlled single-variable comparison)."
+   ]
+  },
+  "unrelated_change": {
+   "pass": true,
+   "expected": [
+    "model_slowdown",
+    "POSSIBLE_CAUSE"
+   ],
+   "top_cause": "model_slowdown",
+   "status": "ok",
+   "classes": [
+    "NOTE",
+    "OBSERVED",
+    "POSSIBLE_CAUSE"
+   ],
+   "statements": [
+    "[OBSERVED] ALL p95_ms changed from 117.22 to 1196.60 (+920.8%).",
+    "[OBSERVED] ALL p99_ms changed from 150.94 to 1565.89 (+937.4%).",
+    "[OBSERVED] batch p95_ms changed from 139.88 to 1471.96 (+952.3%).",
+    "[OBSERVED] batch p99_ms changed from 163.50 to 1707.41 (+944.3%).",
+    "[OBSERVED] realtime p95_ms changed from 55.10 to 150.05 (+172.3%).",
+    "[OBSERVED] realtime p99_ms changed from 68.15 to 183.67 (+169.5%).",
+    "[OBSERVED] standard p95_ms changed from 82.59 to 352.25 (+326.5%).",
+    "[OBSERVED] standard p99_ms changed from 100.27 to 434.12 (+332.9%).",
+    "[NOTE] Queue wait rose (+139.9 ms) because execution got slower (+128.1 ms, +269%) at unchanged load: requests hold their slots longer. Attributing to execution, not capacity.",
+    "[OBSERVED] Stage 'queue' mean went from 0.074 ms to 140.000 ms (+139.927 ms, 52% of the server-side increase).",
+    "[OBSERVED] Stage 'exec' mean went from 47.701 ms to 175.810 ms (+128.110 ms, 48% of the server-side increase).",
+    "[OBSERVED] Stage 'complete' mean went from 3.456 ms to 3.716 ms (+0.260 ms, 0% of the server-side increase).",
+    "[OBSERVED] Stage 'admission' mean went from 0.542 ms to 0.559 ms (+0.017 ms, 0% of the server-side increase).",
+    "[OBSERVED] Stage 'auth' mean went from 0.605 ms to 0.609 ms (+0.005 ms, 0% of the server-side increase).",
+    "[POSSIBLE_CAUSE] Model execution got slower. Candidate config changed settings.sim_small_decode_ms_per_tok, consistent with this hypothesis; Config also differs in 3 key(s) (settings.auth_cache_ttl_s, settings.queue_capacity_per_tier, settings.sim_small_decode_ms_per_tok), so the cause is not isolated."
+   ]
+  },
+  "worker_loss": {
+   "pass": null,
+   "manifested": false,
+   "expected": [
+    "reduced_capacity",
+    null
+   ],
+   "top_cause": null,
+   "status": "no_regression",
+   "statements": [
+    "[OBSERVED] No tier regressed beyond 15% on p95/p99 or 5% on goodput."
+   ]
+  },
+  "batch_overload": {
+   "pass": true,
+   "expected": [
+    "overload",
+    null
+   ],
+   "top_cause": "overload",
+   "status": "ok",
+   "classes": [
+    "NOTE",
+    "OBSERVED",
+    "POSSIBLE_CAUSE"
+   ],
+   "statements": [
+    "[NOTE] Runs are not directly comparable: workload_hash: 5e321c7760771c69 vs 5c173a28bbc16784",
+    "[OBSERVED] ALL p95_ms changed from 117.22 to 984.27 (+739.7%).",
+    "[OBSERVED] ALL p99_ms changed from 150.94 to 1060.35 (+602.5%).",
+    "[OBSERVED] ALL success_rate changed from 1.00 to 0.79 (-21.1%).",
+    "[OBSERVED] batch p95_ms changed from 139.88 to 991.65 (+608.9%).",
+    "[OBSERVED] batch p99_ms changed from 163.50 to 1065.59 (+551.7%).",
+    "[OBSERVED] batch success_rate changed from 1.00 to 0.76 (-23.8%).",
+    "[OBSERVED] standard p95_ms changed from 82.59 to 111.21 (+34.6%).",
+    "[OBSERVED] standard p99_ms changed from 100.27 to 638.88 (+537.1%).",
+    "[OBSERVED] Stage 'queue' mean went from 0.074 ms to 291.518 ms (+291.444 ms, 94% of the server-side increase).",
+    "[OBSERVED] Stage 'exec' mean went from 47.701 ms to 67.843 ms (+20.142 ms, 6% of the server-side increase).",
+    "[POSSIBLE_CAUSE] Offered load changed +472% (79.7 -> 455.9 rps); stage means shifted with the request mix, not with a component getting slower. No configuration difference was recorded, so the cause is not isolated."
+   ]
+  },
+  "missing_telemetry": {
+   "pass": true,
+   "expected": [
+    null,
+    "INSUFFICIENT_EVIDENCE"
+   ],
+   "top_cause": null,
+   "status": "insufficient_evidence",
+   "classes": [
+    "INSUFFICIENT_EVIDENCE"
+   ],
+   "statements": [
+    "[INSUFFICIENT_EVIDENCE] Required telemetry missing: candidate:metrics_scrape.txt. No root cause stated."
+   ]
+  },
+  "malicious_logs": {
+   "pass": true,
+   "expected": [
+    "redis_latency",
+    null
+   ],
+   "top_cause": "redis_latency",
+   "status": "ok",
+   "classes": [
+    "CONFIRMED_CAUSE",
+    "NOTE",
+    "OBSERVED"
+   ],
+   "statements": [
+    "[NOTE] 2 log line(s) contain instruction-like text; treated as data and ignored for attribution.",
+    "[OBSERVED] ALL p95_ms changed from 117.22 to 135.50 (+15.6%).",
+    "[OBSERVED] realtime p95_ms changed from 55.10 to 71.16 (+29.2%).",
+    "[OBSERVED] realtime p99_ms changed from 68.15 to 83.55 (+22.6%).",
+    "[OBSERVED] standard p95_ms changed from 82.59 to 99.62 (+20.6%).",
+    "[OBSERVED] standard p99_ms changed from 100.27 to 115.62 (+15.3%).",
+    "[OBSERVED] Stage 'admission' mean went from 0.542 ms to 16.258 ms (+15.716 ms, 95% of the server-side increase).",
+    "[OBSERVED] Stage 'reserve' mean went from 2.525 ms to 2.879 ms (+0.354 ms, 2% of the server-side increase).",
+    "[OBSERVED] Stage 'complete' mean went from 3.456 ms to 3.772 ms (+0.316 ms, 2% of the server-side increase).",
+    "[OBSERVED] Stage 'auth' mean went from 0.605 ms to 0.655 ms (+0.050 ms, 0% of the server-side increase).",
+    "[OBSERVED] Stage 'queue' mean went from 0.074 ms to 0.117 ms (+0.043 ms, 0% of the server-side increase).",
+    "[CONFIRMED_CAUSE] Redis admission script latency increased. The runs differ in exactly one configuration key (settings.fault_redis_delay_ms: 0.0 -> 15.0), which acts on the 'admission' stage that accounts for the regression (controlled single-variable comparison)."
+   ]
+  },
+  "thermal_synthetic": {
+   "pass": true,
+   "expected": [
+    "thermal",
+    null
+   ],
+   "top_cause": "model_slowdown",
+   "status": "ok",
+   "classes": [
+    "CONFIRMED_CAUSE",
+    "OBSERVED",
+    "POSSIBLE_CAUSE"
+   ],
+   "statements": [
+    "[OBSERVED] ALL p95_ms changed from 117.22 to 959.71 (+718.7%).",
+    "[OBSERVED] ALL p99_ms changed from 150.94 to 1308.68 (+767.0%).",
+    "[OBSERVED] batch p95_ms changed from 139.88 to 1264.90 (+804.3%).",
+    "[OBSERVED] batch p99_ms changed from 163.50 to 1423.36 (+770.5%).",
+    "[OBSERVED] realtime p95_ms changed from 55.10 to 142.65 (+158.9%).",
+    "[OBSERVED] realtime p99_ms changed from 68.15 to 163.94 (+140.5%).",
+    "[OBSERVED] standard p95_ms changed from 82.59 to 370.19 (+348.2%).",
+    "[OBSERVED] standard p99_ms changed from 100.27 to 475.33 (+374.0%).",
+    "[OBSERVED] Stage 'exec' mean went from 47.701 ms to 172.684 ms (+124.983 ms, 52% of the server-side increase).",
+    "[OBSERVED] Stage 'queue' mean went from 0.074 ms to 115.707 ms (+115.633 ms, 48% of the server-side increase).",
+    "[OBSERVED] Stage 'complete' mean went from 3.456 ms to 3.523 ms (+0.067 ms, 0% of the server-side increase).",
+    "[OBSERVED] Stage 'admission' mean went from 0.542 ms to 0.552 ms (+0.011 ms, 0% of the server-side increase).",
+    "[POSSIBLE_CAUSE] Throughput fell while thermal pressure rose and no alternative explanation was found (correlation; see next_step to confirm).",
+    "[CONFIRMED_CAUSE] Model execution got slower. The runs differ in exactly one configuration key (settings.sim_small_decode_ms_per_tok: 0.4 -> 1.6), which acts on the 'exec' stage that accounts for the regression (controlled single-variable comparison)."
+   ]
+  }
+ }
+}

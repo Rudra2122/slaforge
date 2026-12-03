@@ -1,0 +1,68 @@
+{
+  "ALL": {
+    "offered": 36268,
+    "offered_rps": 1208.9333333333334,
+    "success": 36107,
+    "success_rps": 1203.5666666666666,
+    "sla_compliant_goodput_rps": 405.1333333333334,
+    "success_rate": 0.9955608249696702,
+    "admission_rejections": 0,
+    "server_errors_5xx": 106,
+    "connection_errors": 55,
+    "p50_ms": 16149.736999999997,
+    "p95_ms": 31243.288799999995,
+    "p99_ms": 34380.52696,
+    "p999_ms": 38726.857412000005,
+    "p95_ms_from_send": 10164.242099999972,
+    "p99_ms_from_send": 15677.78538000002,
+    "dispatch_lag_p99_ms": 29567.97746,
+    "dispatch_lag_max_ms": 30895.122,
+    "loop_lag_p99_ms": 113.168,
+    "inflight_cap_wait_p99_ms": 29549.371339999998,
+    "server_e2e_p95_ms": 5.0,
+    "models": {
+      "small": 36107
+    },
+    "errors": {
+      "500:http_500": 106,
+      "-1:ReadError": 55
+    }
+  },
+  "generator": {
+    "generator_cpu_s": 184.05597,
+    "planned": 36268,
+    "duration_s": 30.0,
+    "procs": 4,
+    "shards": [
+      {
+        "planned": 8983,
+        "generator_cpu_s": 46.837892,
+        "valid": false,
+        "invalid_reason": "generator loop lag p99 89.7 ms >= 50 ms (add --gen-procs)"
+      },
+      {
+        "planned": 9213,
+        "generator_cpu_s": 46.06054999999999,
+        "valid": false,
+        "invalid_reason": "generator loop lag p99 116.0 ms >= 50 ms (add --gen-procs)"
+      },
+      {
+        "planned": 8977,
+        "generator_cpu_s": 46.400799,
+        "valid": false,
+        "invalid_reason": "generator loop lag p99 110.2 ms >= 50 ms (add --gen-procs)"
+      },
+      {
+        "planned": 9095,
+        "generator_cpu_s": 44.756729,
+        "valid": false,
+        "invalid_reason": "generator loop lag p99 129.3 ms >= 50 ms (add --gen-procs)"
+      }
+    ],
+    "generator_cpu_util": 6.135199,
+    "valid": false,
+    "invalid_reason": "generator loop lag p99 113.2 ms >= 50 ms (add --gen-procs)",
+    "saturated": true,
+    "saturation_note": "server saturated: requests waited up to p99 29549 ms for one of 2000 in-flight slots (latency still counted from intended send)"
+  }
+}

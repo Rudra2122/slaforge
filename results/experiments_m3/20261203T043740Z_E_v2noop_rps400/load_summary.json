@@ -1,0 +1,159 @@
+{
+  "summary": {
+    "ALL": {
+      "offered": 11906,
+      "offered_rps": 396.8666666666667,
+      "success": 11906,
+      "success_rps": 396.8666666666667,
+      "sla_compliant_goodput_rps": 396.8666666666667,
+      "success_rate": 1.0,
+      "admission_rejections": 0,
+      "server_errors_5xx": 0,
+      "connection_errors": 0,
+      "p50_ms": 4.737999999999687,
+      "p95_ms": 6.881500000000706,
+      "p99_ms": 12.135599999999267,
+      "p999_ms": 49.082534999999496,
+      "p95_ms_from_send": 6.3315000000001564,
+      "p99_ms_from_send": 11.568800000000005,
+      "dispatch_lag_p99_ms": 1.1600000000004052,
+      "dispatch_lag_max_ms": 26.965999999999998,
+      "loop_lag_p99_ms": 1.095000000001134,
+      "inflight_cap_wait_p99_ms": 0.392950000000792,
+      "server_e2e_p95_ms": 2.28225,
+      "models": {
+        "small": 11906
+      },
+      "errors": {}
+    },
+    "batch": {
+      "offered": 3576,
+      "offered_rps": 119.2,
+      "success": 3576,
+      "success_rps": 119.2,
+      "sla_compliant_goodput_rps": 119.2,
+      "success_rate": 1.0,
+      "admission_rejections": 0,
+      "server_errors_5xx": 0,
+      "connection_errors": 0,
+      "p50_ms": 4.723500000000991,
+      "p95_ms": 6.800999999999835,
+      "p99_ms": 11.418749999999811,
+      "p999_ms": 54.11302500000186,
+      "p95_ms_from_send": 6.189750000000549,
+      "p99_ms_from_send": 10.468000000000366,
+      "dispatch_lag_p99_ms": 1.188500000000925,
+      "dispatch_lag_max_ms": 19.872,
+      "loop_lag_p99_ms": 1.0950000000029547,
+      "inflight_cap_wait_p99_ms": 0.4054999999991704,
+      "server_e2e_p95_ms": 2.20125,
+      "models": {
+        "small": 3576
+      },
+      "errors": {}
+    },
+    "realtime": {
+      "offered": 2353,
+      "offered_rps": 78.43333333333334,
+      "success": 2353,
+      "success_rps": 78.43333333333334,
+      "sla_compliant_goodput_rps": 78.43333333333334,
+      "success_rate": 1.0,
+      "admission_rejections": 0,
+      "server_errors_5xx": 0,
+      "connection_errors": 0,
+      "p50_ms": 4.69500000000167,
+      "p95_ms": 6.691999999999965,
+      "p99_ms": 11.115799999998341,
+      "p999_ms": 43.07475199999964,
+      "p95_ms_from_send": 6.065400000000666,
+      "p99_ms_from_send": 10.371999999999314,
+      "dispatch_lag_p99_ms": 1.162800000000033,
+      "dispatch_lag_max_ms": 3.548000000002105,
+      "loop_lag_p99_ms": 1.0950000000015692,
+      "inflight_cap_wait_p99_ms": 0.3969199999986018,
+      "server_e2e_p95_ms": 2.1328000000000005,
+      "models": {
+        "small": 2353
+      },
+      "errors": {}
+    },
+    "standard": {
+      "offered": 5977,
+      "offered_rps": 199.23333333333332,
+      "success": 5977,
+      "success_rps": 199.23333333333332,
+      "sla_compliant_goodput_rps": 199.23333333333332,
+      "success_rate": 1.0,
+      "admission_rejections": 0,
+      "server_errors_5xx": 0,
+      "connection_errors": 0,
+      "p50_ms": 4.755999999999538,
+      "p95_ms": 7.009199999999893,
+      "p99_ms": 12.965280000001355,
+      "p999_ms": 46.71625600000111,
+      "p95_ms_from_send": 6.4720000000001185,
+      "p99_ms_from_send": 12.13888000000125,
+      "dispatch_lag_p99_ms": 1.145240000000882,
+      "dispatch_lag_max_ms": 26.965999999999998,
+      "loop_lag_p99_ms": 1.094999999999886,
+      "inflight_cap_wait_p99_ms": 0.3810000000008529,
+      "server_e2e_p95_ms": 2.3722,
+      "models": {
+        "small": 5977
+      },
+      "errors": {}
+    }
+  },
+  "generator": {
+    "generator_cpu_s": 9.162809,
+    "planned": 11906,
+    "duration_s": 30.0,
+    "procs": 4,
+    "shards": [
+      {
+        "planned": 2916,
+        "generator_cpu_s": 2.271947,
+        "valid": true,
+        "invalid_reason": ""
+      },
+      {
+        "planned": 3035,
+        "generator_cpu_s": 2.341383,
+        "valid": true,
+        "invalid_reason": ""
+      },
+      {
+        "planned": 2950,
+        "generator_cpu_s": 2.279173,
+        "valid": true,
+        "invalid_reason": ""
+      },
+      {
+        "planned": 3005,
+        "generator_cpu_s": 2.2703059999999997,
+        "valid": true,
+        "invalid_reason": ""
+      }
+    ],
+    "generator_cpu_util": 0.30542696666666663,
+    "valid": true,
+    "invalid_reason": "",
+    "saturated": false,
+    "saturation_note": ""
+  },
+  "rates": {
+    "realtime": 80.0,
+    "standard": 200.0,
+    "batch": 120.0
+  },
+  "seed": 1,
+  "duration_s": 30.0,
+  "max_tokens": {
+    "realtime": 64,
+    "standard": 128,
+    "batch": 256
+  },
+  "procs": 4,
+  "arrival": "poisson"
+}

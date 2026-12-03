@@ -1,0 +1,133 @@
+{
+  "summary": {
+    "ALL": {
+      "offered": 3923,
+      "offered_rps": 130.76666666666668,
+      "success": 3923,
+      "success_rps": 130.76666666666668,
+      "sla_compliant_goodput_rps": 130.76666666666668,
+      "success_rate": 1.0,
+      "admission_rejections": 0,
+      "server_errors_5xx": 0,
+      "connection_errors": 0,
+      "p50_ms": 60.85352139960065,
+      "p95_ms": 125.11705856801036,
+      "p99_ms": 155.54802753853872,
+      "p999_ms": 204.88859437889477,
+      "p95_ms_from_send": 124.45610421709705,
+      "p99_ms_from_send": 154.9860600021201,
+      "dispatch_lag_p99_ms": 3.3821593898927076,
+      "dispatch_lag_max_ms": 31.108227716357423,
+      "loop_lag_p99_ms": 2.2357094879235238,
+      "inflight_cap_wait_p99_ms": 1.7657127592246933,
+      "server_e2e_p95_ms": 116.5993,
+      "models": {
+        "small": 3923
+      },
+      "errors": {}
+    },
+    "batch": {
+      "offered": 2234,
+      "offered_rps": 74.46666666666667,
+      "success": 2234,
+      "success_rps": 74.46666666666667,
+      "sla_compliant_goodput_rps": 74.46666666666667,
+      "success_rate": 1.0,
+      "admission_rejections": 0,
+      "server_errors_5xx": 0,
+      "connection_errors": 0,
+      "p50_ms": 79.78299388470411,
+      "p95_ms": 134.92573661221698,
+      "p99_ms": 163.97647806243947,
+      "p999_ms": 211.25136447961066,
+      "p95_ms_from_send": 133.792571509548,
+      "p99_ms_from_send": 163.17498038697528,
+      "dispatch_lag_p99_ms": 3.222251645544355,
+      "dispatch_lag_max_ms": 31.108227716357423,
+      "loop_lag_p99_ms": 2.090781675466982,
+      "inflight_cap_wait_p99_ms": 1.7289887592778574,
+      "server_e2e_p95_ms": 125.5503,
+      "models": {
+        "small": 2234
+      },
+      "errors": {}
+    },
+    "realtime": {
+      "offered": 434,
+      "offered_rps": 14.466666666666667,
+      "success": 434,
+      "success_rps": 14.466666666666667,
+      "sla_compliant_goodput_rps": 14.466666666666667,
+      "success_rate": 1.0,
+      "admission_rejections": 0,
+      "server_errors_5xx": 0,
+      "connection_errors": 0,
+      "p50_ms": 31.484150943473566,
+      "p95_ms": 51.537763028098105,
+      "p99_ms": 62.550624501607494,
+      "p999_ms": 81.48468393194543,
+      "p95_ms_from_send": 50.740302397753105,
+      "p99_ms_from_send": 62.12150064326124,
+      "dispatch_lag_p99_ms": 3.2245369702330278,
+      "dispatch_lag_max_ms": 5.4211664061236675,
+      "loop_lag_p99_ms": 1.9334157646721895,
+      "inflight_cap_wait_p99_ms": 1.7980302099022087,
+      "server_e2e_p95_ms": 42.5419,
+      "models": {
+        "small": 434
+      },
+      "errors": {}
+    },
+    "standard": {
+      "offered": 1255,
+      "offered_rps": 41.833333333333336,
+      "success": 1255,
+      "success_rps": 41.833333333333336,
+      "sla_compliant_goodput_rps": 41.833333333333336,
+      "success_rate": 1.0,
+      "admission_rejections": 0,
+      "server_errors_5xx": 0,
+      "connection_errors": 0,
+      "p50_ms": 47.882126884690294,
+      "p95_ms": 77.9604209081757,
+      "p99_ms": 101.6586189816771,
+      "p999_ms": 114.92499688770418,
+      "p95_ms_from_send": 77.418737593689,
+      "p99_ms_from_send": 99.50084217998666,
+      "dispatch_lag_p99_ms": 3.5579066934757213,
+      "dispatch_lag_max_ms": 30.50287167474157,
+      "loop_lag_p99_ms": 2.6514563959888275,
+      "inflight_cap_wait_p99_ms": 1.7271298321429656,
+      "server_e2e_p95_ms": 69.94369999999999,
+      "models": {
+        "small": 1255
+      },
+      "errors": {}
+    }
+  },
+  "generator": {
+    "generator_cpu_s": 6.966479999999999,
+    "planned": 3923,
+    "duration_s": 30.0,
+    "generator_cpu_util": 0.23221599999999995,
+    "procs": 1,
+    "valid": true,
+    "invalid_reason": "",
+    "saturated": false,
+    "saturation_note": ""
+  },
+  "rates": {
+    "realtime": 15.0,
+    "standard": 40.0,
+    "batch": 75.0
+  },
+  "seed": 23,
+  "duration_s": 30.0,
+  "max_tokens": {
+    "realtime": 64,
+    "standard": 128,
+    "batch": 256
+  },
+  "procs": 1,
+  "arrival": "poisson"
+}

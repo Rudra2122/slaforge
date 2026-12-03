@@ -1,0 +1,70 @@
+{
+  "ALL": {
+    "offered": 36268,
+    "offered_rps": 1208.9333333333334,
+    "success": 35730,
+    "success_rps": 1191.0,
+    "sla_compliant_goodput_rps": 392.9333333333333,
+    "success_rate": 0.9851659865446123,
+    "admission_rejections": 347,
+    "server_errors_5xx": 67,
+    "connection_errors": 124,
+    "p50_ms": 27762.851500000004,
+    "p95_ms": 47635.64374999998,
+    "p99_ms": 50580.32127,
+    "p999_ms": 54621.75553000002,
+    "p95_ms_from_send": 13270.15994999998,
+    "p99_ms_from_send": 20548.164790000003,
+    "dispatch_lag_p99_ms": 46463.91541999999,
+    "dispatch_lag_max_ms": 47472.060999999994,
+    "loop_lag_p99_ms": 333.99526000000367,
+    "inflight_cap_wait_p99_ms": 46447.78668999999,
+    "server_e2e_p95_ms": 42.72264999999998,
+    "models": {
+      "small": 35730
+    },
+    "errors": {
+      "429:limit_global_concurrency": 347,
+      "-1:ReadError": 124,
+      "503:admission_unavailable": 34,
+      "504:deadline_expired_in_queue": 33
+    }
+  },
+  "generator": {
+    "generator_cpu_s": 231.10578699999996,
+    "planned": 36268,
+    "duration_s": 30.0,
+    "procs": 4,
+    "shards": [
+      {
+        "planned": 8983,
+        "generator_cpu_s": 58.143534,
+        "valid": false,
+        "invalid_reason": "generator loop lag p99 133.9 ms >= 50 ms (add --gen-procs)"
+      },
+      {
+        "planned": 9213,
+        "generator_cpu_s": 57.045961,
+        "valid": false,
+        "invalid_reason": "generator loop lag p99 147.2 ms >= 50 ms (add --gen-procs)"
+      },
+      {
+        "planned": 8977,
+        "generator_cpu_s": 59.634541,
+        "valid": false,
+        "invalid_reason": "generator loop lag p99 857.2 ms >= 50 ms (add --gen-procs)"
+      },
+      {
+        "planned": 9095,
+        "generator_cpu_s": 56.281751,
+        "valid": false,
+        "invalid_reason": "generator loop lag p99 133.6 ms >= 50 ms (add --gen-procs)"
+      }
+    ],
+    "generator_cpu_util": 7.703526233333332,
+    "valid": false,
+    "invalid_reason": "generator loop lag p99 334.0 ms >= 50 ms (add --gen-procs)",
+    "saturated": true,
+    "saturation_note": "server saturated: requests waited up to p99 46448 ms for one of 2000 in-flight slots (latency still counted from intended send)"
+  }
+}

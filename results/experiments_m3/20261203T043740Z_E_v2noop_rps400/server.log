@@ -1,0 +1,46 @@
+[2026-12-02 22:37:41 -0600] [1956] [INFO] Starting gunicorn 27.0.1
+[2026-12-02 22:37:41 -0600] [1956] [INFO] Listening at: http://127.0.0.1:8100 (1956)
+[2026-12-02 22:37:41 -0600] [1956] [INFO] Using worker: uvicorn.workers.UvicornWorker
+[2026-12-02 22:37:41 -0600] [1958] [INFO] Booting worker with pid: 1958
+[2026-12-02 22:37:41 -0600] [1959] [INFO] Booting worker with pid: 1959
+[2026-12-02 22:37:41 -0600] [1960] [INFO] Booting worker with pid: 1960
+[2026-12-02 22:37:41 -0600] [1961] [INFO] Booting worker with pid: 1961
+[2026-12-02 22:37:41 -0600] [1956] [INFO] Control socket listening at /Users/rudrabrahmbhatt/.gunicorn/gunicorn.ctl
+[2026-12-02 22:37:41 -0600] [1958] [INFO] Started server process [1958]
+[2026-12-02 22:37:41 -0600] [1958] [INFO] Waiting for application startup.
+[2026-12-02 22:37:41 -0600] [1959] [INFO] Started server process [1959]
+[2026-12-02 22:37:41 -0600] [1959] [INFO] Waiting for application startup.
+[2026-12-02 22:37:41 -0600] [1958] [INFO] Application startup complete.
+[2026-12-02 22:37:41 -0600] [1959] [INFO] Application startup complete.
+[2026-12-02 22:37:41 -0600] [1960] [INFO] Started server process [1960]
+[2026-12-02 22:37:41 -0600] [1960] [INFO] Waiting for application startup.
+[2026-12-02 22:37:41 -0600] [1960] [INFO] Application startup complete.
+[2026-12-02 22:37:41 -0600] [1961] [INFO] Started server process [1961]
+[2026-12-02 22:37:41 -0600] [1961] [INFO] Waiting for application startup.
+[2026-12-02 22:37:41 -0600] [1961] [INFO] Application startup complete.
+[2026-12-02 22:38:13 -0600] [1956] [INFO] Handling signal: term
+[2026-12-02 22:38:13 -0600] [1959] [INFO] Shutting down
+[2026-12-02 22:38:13 -0600] [1959] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 22:38:13 -0600] [1961] [INFO] Shutting down
+[2026-12-02 22:38:13 -0600] [1961] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 22:38:13 -0600] [1958] [INFO] Shutting down
+[2026-12-02 22:38:13 -0600] [1958] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 22:38:14 -0600] [1960] [INFO] Shutting down
+[2026-12-02 22:38:14 -0600] [1960] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 22:38:14 -0600] [1959] [INFO] Waiting for application shutdown.
+[2026-12-02 22:38:14 -0600] [1959] [INFO] Application shutdown complete.
+[2026-12-02 22:38:14 -0600] [1961] [INFO] Waiting for application shutdown.
+[2026-12-02 22:38:14 -0600] [1959] [INFO] Finished server process [1959]
+[2026-12-02 22:38:14 -0600] [1958] [INFO] Waiting for application shutdown.
+[2026-12-02 22:38:14 -0600] [1961] [INFO] Application shutdown complete.
+[2026-12-02 22:38:14 -0600] [1961] [INFO] Finished server process [1961]
+[2026-12-02 22:38:14 -0600] [1958] [INFO] Application shutdown complete.
+[2026-12-02 22:38:14 -0600] [1958] [INFO] Finished server process [1958]
+[2026-12-02 22:38:14 -0600] [1960] [INFO] Waiting for application shutdown.
+[2026-12-02 22:38:14 -0600] [1956] [INFO] Worker (pid:1961) was sent SIGTERM!
+[2026-12-02 22:38:14 -0600] [1960] [INFO] Application shutdown complete.
+[2026-12-02 22:38:14 -0600] [1960] [INFO] Finished server process [1960]
+[2026-12-02 22:38:14 -0600] [1956] [INFO] Worker (pid:1960) was sent SIGTERM!
+[2026-12-02 22:38:14 -0600] [1956] [INFO] Worker (pid:1959) was sent SIGTERM!
+[2026-12-02 22:38:14 -0600] [1956] [INFO] Worker (pid:1958) was sent SIGTERM!
+[2026-12-02 22:38:14 -0600] [1956] [INFO] Shutting down: Master

@@ -1,0 +1,46 @@
+[2026-12-02 23:09:26 -0600] [11458] [INFO] Starting gunicorn 27.0.1
+[2026-12-02 23:09:26 -0600] [11458] [INFO] Listening at: http://127.0.0.1:8100 (11458)
+[2026-12-02 23:09:26 -0600] [11458] [INFO] Using worker: uvicorn.workers.UvicornWorker
+[2026-12-02 23:09:26 -0600] [11460] [INFO] Booting worker with pid: 11460
+[2026-12-02 23:09:26 -0600] [11461] [INFO] Booting worker with pid: 11461
+[2026-12-02 23:09:26 -0600] [11463] [INFO] Booting worker with pid: 11463
+[2026-12-02 23:09:26 -0600] [11464] [INFO] Booting worker with pid: 11464
+[2026-12-02 23:09:26 -0600] [11458] [INFO] Control socket listening at /Users/rudrabrahmbhatt/.gunicorn/gunicorn.ctl
+[2026-12-02 23:09:26 -0600] [11461] [INFO] Started server process [11461]
+[2026-12-02 23:09:26 -0600] [11460] [INFO] Started server process [11460]
+[2026-12-02 23:09:26 -0600] [11461] [INFO] Waiting for application startup.
+[2026-12-02 23:09:26 -0600] [11460] [INFO] Waiting for application startup.
+[2026-12-02 23:09:26 -0600] [11461] [INFO] Application startup complete.
+[2026-12-02 23:09:26 -0600] [11460] [INFO] Application startup complete.
+[2026-12-02 23:09:26 -0600] [11463] [INFO] Started server process [11463]
+[2026-12-02 23:09:26 -0600] [11463] [INFO] Waiting for application startup.
+[2026-12-02 23:09:26 -0600] [11463] [INFO] Application startup complete.
+[2026-12-02 23:09:26 -0600] [11464] [INFO] Started server process [11464]
+[2026-12-02 23:09:26 -0600] [11464] [INFO] Waiting for application startup.
+[2026-12-02 23:09:26 -0600] [11464] [INFO] Application startup complete.
+[2026-12-02 23:10:03 -0600] [11458] [INFO] Handling signal: term
+[2026-12-02 23:10:03 -0600] [11464] [INFO] Shutting down
+[2026-12-02 23:10:03 -0600] [11464] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 23:10:03 -0600] [11463] [INFO] Shutting down
+[2026-12-02 23:10:03 -0600] [11461] [INFO] Shutting down
+[2026-12-02 23:10:03 -0600] [11463] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 23:10:03 -0600] [11461] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 23:10:03 -0600] [11460] [INFO] Shutting down
+[2026-12-02 23:10:03 -0600] [11460] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 23:10:03 -0600] [11464] [INFO] Waiting for application shutdown.
+[2026-12-02 23:10:03 -0600] [11463] [INFO] Waiting for application shutdown.
+[2026-12-02 23:10:03 -0600] [11461] [INFO] Waiting for application shutdown.
+[2026-12-02 23:10:03 -0600] [11464] [INFO] Application shutdown complete.
+[2026-12-02 23:10:03 -0600] [11464] [INFO] Finished server process [11464]
+[2026-12-02 23:10:03 -0600] [11460] [INFO] Waiting for application shutdown.
+[2026-12-02 23:10:03 -0600] [11461] [INFO] Application shutdown complete.
+[2026-12-02 23:10:03 -0600] [11461] [INFO] Finished server process [11461]
+[2026-12-02 23:10:03 -0600] [11458] [INFO] Worker (pid:11464) was sent SIGTERM!
+[2026-12-02 23:10:03 -0600] [11463] [INFO] Application shutdown complete.
+[2026-12-02 23:10:03 -0600] [11460] [INFO] Application shutdown complete.
+[2026-12-02 23:10:03 -0600] [11463] [INFO] Finished server process [11463]
+[2026-12-02 23:10:03 -0600] [11460] [INFO] Finished server process [11460]
+[2026-12-02 23:10:03 -0600] [11458] [INFO] Worker (pid:11463) was sent SIGTERM!
+[2026-12-02 23:10:03 -0600] [11458] [INFO] Worker (pid:11461) was sent SIGTERM!
+[2026-12-02 23:10:03 -0600] [11458] [INFO] Worker (pid:11460) was sent SIGTERM!
+[2026-12-02 23:10:03 -0600] [11458] [INFO] Shutting down: Master

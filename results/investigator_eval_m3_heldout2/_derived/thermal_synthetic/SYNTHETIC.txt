@@ -1,0 +1,1 @@
+power.json/timeseries/raw_requests are synthetic (thermal scenario).

@@ -1,0 +1,21 @@
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: False** generator dispatch lag p99 8838.2 ms >= 50 ms
+- **valid: False** generator dispatch lag p99 23974.6 ms >= 50 ms
+- **valid: False** generator dispatch lag p99 18867.8 ms >= 50 ms
+- **valid: False** generator dispatch lag p99 25784.3 ms >= 50 ms
+- **valid: False** generator dispatch lag p99 39735.1 ms >= 50 ms
+- **valid: False** generator dispatch lag p99 26970.6 ms >= 50 ms
+- **valid: False** generator dispatch lag p99 8283.9 ms >= 50 ms
+- **valid: False** generator dispatch lag p99 79984.8 ms >= 50 ms
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 

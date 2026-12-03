@@ -1,0 +1,90 @@
+[2026-12-02 23:11:22 -0600] [11594] [INFO] Starting gunicorn 27.0.1
+[2026-12-02 23:11:22 -0600] [11594] [INFO] Listening at: http://127.0.0.1:8100 (11594)
+[2026-12-02 23:11:22 -0600] [11594] [INFO] Using worker: uvicorn.workers.UvicornWorker
+[2026-12-02 23:11:22 -0600] [11596] [INFO] Booting worker with pid: 11596
+[2026-12-02 23:11:22 -0600] [11597] [INFO] Booting worker with pid: 11597
+[2026-12-02 23:11:22 -0600] [11598] [INFO] Booting worker with pid: 11598
+[2026-12-02 23:11:22 -0600] [11599] [INFO] Booting worker with pid: 11599
+[2026-12-02 23:11:22 -0600] [11594] [INFO] Control socket listening at /Users/rudrabrahmbhatt/.gunicorn/gunicorn.ctl
+[2026-12-02 23:11:23 -0600] [11596] [INFO] Started server process [11596]
+[2026-12-02 23:11:23 -0600] [11596] [INFO] Waiting for application startup.
+[2026-12-02 23:11:23 -0600] [11596] [INFO] Application startup complete.
+[2026-12-02 23:11:23 -0600] [11597] [INFO] Started server process [11597]
+[2026-12-02 23:11:23 -0600] [11597] [INFO] Waiting for application startup.
+[2026-12-02 23:11:23 -0600] [11597] [INFO] Application startup complete.
+[2026-12-02 23:11:23 -0600] [11598] [INFO] Started server process [11598]
+[2026-12-02 23:11:23 -0600] [11598] [INFO] Waiting for application startup.
+[2026-12-02 23:11:23 -0600] [11598] [INFO] Application startup complete.
+[2026-12-02 23:11:23 -0600] [11599] [INFO] Started server process [11599]
+[2026-12-02 23:11:23 -0600] [11599] [INFO] Waiting for application startup.
+[2026-12-02 23:11:23 -0600] [11599] [INFO] Application startup complete.
+{"ts": 1796274687.83476, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "478833ba-1219-42fa-8fc4-25bcd3bd71ac", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274692.5108109, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "0e8531a1-d1b3-4145-8939-01083c100b55", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274692.524112, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "96ce2ed0-72ca-4b01-851c-f46879793199", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274692.528817, "level": "ERROR", "logger": "slaforge.inference", "msg": "terminal write failed; reconciler will expire", "request_id": "25a84bf3-db66-42ff-bbfc-0ec460de23f1", "error": "QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274695.944706, "level": "ERROR", "logger": "slaforge.inference", "msg": "terminal write failed; reconciler will expire", "request_id": "81603196-bf2a-4a4d-b87e-718a70c7cddd", "error": "QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274695.961759, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "63dce0a3-9d24-4d0d-9d82-28636e817d07", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274695.980969, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "eb922140-d8f9-4009-8450-7784e40595fb", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274696.04914, "level": "ERROR", "logger": "slaforge.inference", "msg": "terminal write failed; reconciler will expire", "request_id": "06e87af1-7edc-4e81-9f1c-2b72f442300f", "error": "QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274696.063663, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "fb2bf311-98b0-432b-a42a-d3ebbe8b0f36", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274696.0638878, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "cc0e4b7f-f434-4832-b2da-20de2f8e845d", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274696.074799, "level": "ERROR", "logger": "slaforge.inference", "msg": "terminal write failed; reconciler will expire", "request_id": "e088b6d6-ef17-442a-ba80-c608076dad19", "error": "QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274696.5558028, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "e86a5f5c-b697-4ffb-80ab-5c113484f5f7", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274696.762623, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "547d4459-a2dc-4364-87b6-12bcfc8fc541", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274696.807416, "level": "ERROR", "logger": "slaforge.inference", "msg": "terminal write failed; reconciler will expire", "request_id": "5cdbe937-6b06-4502-8879-f87e94179cd3", "error": "QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274696.821476, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "72954745-17aa-4e1a-a4fc-af5a0b640526", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274696.84789, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "60b156e1-ca95-496a-a20a-88b2822237a8", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274697.498909, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "0421bf67-098e-4a07-b523-625e3efb9ea0", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274697.636862, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "a0c750a8-553f-4b42-85f3-fdf1ec0b602b", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274697.6456609, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "11c14eed-5d98-4fc1-91f5-7d3da3db018b", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274697.7221382, "level": "ERROR", "logger": "slaforge.inference", "msg": "terminal write failed; reconciler will expire", "request_id": "cca3ff98-4eb6-4906-ab4f-2910fd88bbd5", "error": "QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274697.771924, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "037de306-5c8a-4eac-881c-5b4dff31d771", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274697.795187, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "b24d7b70-ba21-4d2f-be62-94cc2ef6304e", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274698.13076, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "aa6ba89c-17e2-47b3-a05e-68268a402ca0", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274700.44082, "level": "ERROR", "logger": "slaforge.inference", "msg": "terminal write failed; reconciler will expire", "request_id": "130b9412-d827-4f46-a707-568469b3c834", "error": "QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274700.532923, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "1d49c911-1ff4-40ac-95da-1b667a69be37", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274700.558434, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "9b3f456c-f6a5-48f9-9d7b-a09ee505c3c5", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274700.569449, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "0fd8a914-ba25-4adc-b485-4681131ec0d8", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274700.721919, "level": "ERROR", "logger": "slaforge.inference", "msg": "terminal write failed; reconciler will expire", "request_id": "df7b1564-9d64-44c8-8b07-59811b8ee6ed", "error": "QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274700.7333949, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "da7ef26a-cc66-401a-85fa-04004c26709c", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274701.437535, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "44b8644f-d88c-4e81-9c85-4d07220c5f31", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274701.689501, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "1ded6fd7-db24-448e-b0a8-9abceced0ea6", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274701.690269, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "61dc97ca-a0ff-4e73-aa40-47eada82f437", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274701.729934, "level": "ERROR", "logger": "slaforge.inference", "msg": "terminal write failed; reconciler will expire", "request_id": "c29ce066-ab21-4b33-8789-7b718a0c93a6", "error": "QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274710.777301, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "1ee9a8b7-55a4-4355-acca-54abb1267414", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274710.84994, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "590c0d2f-71a6-4491-a3dc-a4c9ec2559f0", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274711.2561438, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "7c3d1525-e7e8-4966-bd3e-ee0e332f8cc9", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274711.2678132, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "fd7df511-cf81-4443-a15f-3053292fb6ca", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274711.2682712, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "b88a136e-482f-4d6e-ad63-c3dd551812ab", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274715.227982, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "189008b2-a086-4b56-811a-2ada8f47aeea", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274715.4668632, "level": "ERROR", "logger": "slaforge.inference", "msg": "terminal write failed; reconciler will expire", "request_id": "ae8c7b56-3b2a-4f65-847e-0cfa6ff85638", "error": "QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274715.472508, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "3f28d96a-c769-49b5-8609-3644249e06a9", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274715.4874759, "level": "ERROR", "logger": "slaforge.inference", "msg": "terminal write failed; reconciler will expire", "request_id": "048307e2-ab3a-482e-9323-3cd548ae33b5", "error": "QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274715.678923, "level": "ERROR", "logger": "slaforge.inference", "msg": "terminal write failed; reconciler will expire", "request_id": "2963591f-a6f0-4612-9f31-f62162276440", "error": "QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796274715.755172, "level": "ERROR", "logger": "slaforge.inference", "msg": "terminal write failed; reconciler will expire", "request_id": "c87aa999-ad41-489e-a03d-bbe70e0e290f", "error": "QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+[2026-12-02 23:12:25 -0600] [11594] [INFO] Handling signal: term
+[2026-12-02 23:12:25 -0600] [11598] [INFO] Shutting down
+[2026-12-02 23:12:25 -0600] [11598] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 23:12:25 -0600] [11596] [INFO] Shutting down
+[2026-12-02 23:12:25 -0600] [11596] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 23:12:25 -0600] [11597] [INFO] Shutting down
+[2026-12-02 23:12:25 -0600] [11597] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 23:12:25 -0600] [11599] [INFO] Shutting down
+[2026-12-02 23:12:25 -0600] [11599] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 23:12:25 -0600] [11598] [INFO] Waiting for application shutdown.
+[2026-12-02 23:12:25 -0600] [11596] [INFO] Waiting for application shutdown.
+[2026-12-02 23:12:25 -0600] [11597] [INFO] Waiting for application shutdown.
+[2026-12-02 23:12:25 -0600] [11598] [INFO] Application shutdown complete.
+[2026-12-02 23:12:25 -0600] [11598] [INFO] Finished server process [11598]
+[2026-12-02 23:12:25 -0600] [11596] [INFO] Application shutdown complete.
+[2026-12-02 23:12:25 -0600] [11596] [INFO] Finished server process [11596]
+[2026-12-02 23:12:25 -0600] [11597] [INFO] Application shutdown complete.
+[2026-12-02 23:12:25 -0600] [11597] [INFO] Finished server process [11597]
+[2026-12-02 23:12:25 -0600] [11599] [INFO] Waiting for application shutdown.
+[2026-12-02 23:12:25 -0600] [11599] [INFO] Application shutdown complete.
+[2026-12-02 23:12:25 -0600] [11599] [INFO] Finished server process [11599]
+[2026-12-02 23:12:25 -0600] [11594] [INFO] Worker (pid:11598) was sent SIGTERM!
+[2026-12-02 23:12:25 -0600] [11594] [INFO] Worker (pid:11599) was sent SIGTERM!
+[2026-12-02 23:12:25 -0600] [11594] [INFO] Worker (pid:11597) was sent SIGTERM!
+[2026-12-02 23:12:25 -0600] [11594] [INFO] Worker (pid:11596) was sent SIGTERM!
+[2026-12-02 23:12:25 -0600] [11594] [INFO] Shutting down: Master

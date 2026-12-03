@@ -1,0 +1,16 @@
+[2026-12-02 23:24:56 -0600] [12240] [INFO] Starting gunicorn 27.0.1
+[2026-12-02 23:24:56 -0600] [12240] [INFO] Listening at: http://127.0.0.1:8100 (12240)
+[2026-12-02 23:24:56 -0600] [12240] [INFO] Using worker: uvicorn.workers.UvicornWorker
+[2026-12-02 23:24:56 -0600] [12242] [INFO] Booting worker with pid: 12242
+[2026-12-02 23:24:56 -0600] [12240] [INFO] Control socket listening at /Users/rudrabrahmbhatt/.gunicorn/gunicorn.ctl
+[2026-12-02 23:24:57 -0600] [12242] [INFO] Started server process [12242]
+[2026-12-02 23:24:57 -0600] [12242] [INFO] Waiting for application startup.
+[2026-12-02 23:24:57 -0600] [12242] [INFO] Application startup complete.
+[2026-12-02 23:25:34 -0600] [12240] [INFO] Handling signal: term
+[2026-12-02 23:25:34 -0600] [12242] [INFO] Shutting down
+[2026-12-02 23:25:34 -0600] [12242] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 23:25:34 -0600] [12242] [INFO] Waiting for application shutdown.
+[2026-12-02 23:25:34 -0600] [12242] [INFO] Application shutdown complete.
+[2026-12-02 23:25:34 -0600] [12242] [INFO] Finished server process [12242]
+[2026-12-02 23:25:34 -0600] [12240] [INFO] Worker (pid:12242) was sent SIGTERM!
+[2026-12-02 23:25:34 -0600] [12240] [INFO] Shutting down: Master

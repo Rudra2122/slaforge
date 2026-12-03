@@ -1,0 +1,67 @@
+{
+  "ALL": {
+    "offered": 30180,
+    "offered_rps": 1006.0,
+    "success": 30081,
+    "success_rps": 1002.7,
+    "sla_compliant_goodput_rps": 383.8666666666667,
+    "success_rate": 0.9967196819085488,
+    "admission_rejections": 99,
+    "server_errors_5xx": 0,
+    "connection_errors": 0,
+    "p50_ms": 13993.567,
+    "p95_ms": 24820.467999999997,
+    "p99_ms": 28108.851,
+    "p999_ms": 32333.08119999987,
+    "p95_ms_from_send": 10731.489000000003,
+    "p99_ms_from_send": 16891.782600000006,
+    "dispatch_lag_p99_ms": 24331.80276,
+    "dispatch_lag_max_ms": 24724.416,
+    "loop_lag_p99_ms": 306.8611299999998,
+    "inflight_cap_wait_p99_ms": 24318.02253,
+    "server_e2e_p95_ms": 15.548,
+    "models": {
+      "small": 30081
+    },
+    "errors": {
+      "429:limit_global_concurrency": 99
+    }
+  },
+  "generator": {
+    "generator_cpu_s": 148.19259399999999,
+    "planned": 30180,
+    "duration_s": 30.0,
+    "procs": 4,
+    "shards": [
+      {
+        "planned": 7441,
+        "generator_cpu_s": 36.57602,
+        "valid": false,
+        "invalid_reason": "generator loop lag p99 128.4 ms >= 50 ms (add --gen-procs)"
+      },
+      {
+        "planned": 7649,
+        "generator_cpu_s": 40.120929000000004,
+        "valid": false,
+        "invalid_reason": "generator loop lag p99 370.3 ms >= 50 ms (add --gen-procs)"
+      },
+      {
+        "planned": 7494,
+        "generator_cpu_s": 34.711881,
+        "valid": false,
+        "invalid_reason": "generator loop lag p99 308.6 ms >= 50 ms (add --gen-procs)"
+      },
+      {
+        "planned": 7596,
+        "generator_cpu_s": 36.783764,
+        "valid": false,
+        "invalid_reason": "generator loop lag p99 311.2 ms >= 50 ms (add --gen-procs)"
+      }
+    ],
+    "generator_cpu_util": 4.939753133333332,
+    "valid": false,
+    "invalid_reason": "generator loop lag p99 306.9 ms >= 50 ms (add --gen-procs)",
+    "saturated": true,
+    "saturation_note": "server saturated: requests waited up to p99 24318 ms for one of 2000 in-flight slots (latency still counted from intended send)"
+  }
+}

@@ -1,0 +1,46 @@
+[2026-12-02 22:40:28 -0600] [2311] [INFO] Starting gunicorn 27.0.1
+[2026-12-02 22:40:28 -0600] [2311] [INFO] Listening at: http://127.0.0.1:8100 (2311)
+[2026-12-02 22:40:28 -0600] [2311] [INFO] Using worker: uvicorn.workers.UvicornWorker
+[2026-12-02 22:40:28 -0600] [2312] [INFO] Booting worker with pid: 2312
+[2026-12-02 22:40:28 -0600] [2313] [INFO] Booting worker with pid: 2313
+[2026-12-02 22:40:28 -0600] [2314] [INFO] Booting worker with pid: 2314
+[2026-12-02 22:40:28 -0600] [2315] [INFO] Booting worker with pid: 2315
+[2026-12-02 22:40:28 -0600] [2311] [INFO] Control socket listening at /Users/rudrabrahmbhatt/.gunicorn/gunicorn.ctl
+[2026-12-02 22:40:28 -0600] [2312] [INFO] Started server process [2312]
+[2026-12-02 22:40:28 -0600] [2312] [INFO] Waiting for application startup.
+[2026-12-02 22:40:28 -0600] [2312] [INFO] Application startup complete.
+[2026-12-02 22:40:28 -0600] [2313] [INFO] Started server process [2313]
+[2026-12-02 22:40:28 -0600] [2313] [INFO] Waiting for application startup.
+[2026-12-02 22:40:28 -0600] [2313] [INFO] Application startup complete.
+[2026-12-02 22:40:29 -0600] [2314] [INFO] Started server process [2314]
+[2026-12-02 22:40:29 -0600] [2314] [INFO] Waiting for application startup.
+[2026-12-02 22:40:29 -0600] [2314] [INFO] Application startup complete.
+[2026-12-02 22:40:29 -0600] [2315] [INFO] Started server process [2315]
+[2026-12-02 22:40:29 -0600] [2315] [INFO] Waiting for application startup.
+[2026-12-02 22:40:29 -0600] [2315] [INFO] Application startup complete.
+[2026-12-02 22:41:00 -0600] [2311] [INFO] Handling signal: term
+[2026-12-02 22:41:00 -0600] [2314] [INFO] Shutting down
+[2026-12-02 22:41:00 -0600] [2314] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 22:41:00 -0600] [2315] [INFO] Shutting down
+[2026-12-02 22:41:00 -0600] [2315] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 22:41:00 -0600] [2312] [INFO] Shutting down
+[2026-12-02 22:41:00 -0600] [2312] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 22:41:00 -0600] [2313] [INFO] Shutting down
+[2026-12-02 22:41:00 -0600] [2313] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 22:41:00 -0600] [2314] [INFO] Waiting for application shutdown.
+[2026-12-02 22:41:00 -0600] [2314] [INFO] Application shutdown complete.
+[2026-12-02 22:41:00 -0600] [2314] [INFO] Finished server process [2314]
+[2026-12-02 22:41:00 -0600] [2315] [INFO] Waiting for application shutdown.
+[2026-12-02 22:41:00 -0600] [2315] [INFO] Application shutdown complete.
+[2026-12-02 22:41:00 -0600] [2315] [INFO] Finished server process [2315]
+[2026-12-02 22:41:00 -0600] [2312] [INFO] Waiting for application shutdown.
+[2026-12-02 22:41:00 -0600] [2312] [INFO] Application shutdown complete.
+[2026-12-02 22:41:00 -0600] [2312] [INFO] Finished server process [2312]
+[2026-12-02 22:41:00 -0600] [2313] [INFO] Waiting for application shutdown.
+[2026-12-02 22:41:00 -0600] [2313] [INFO] Application shutdown complete.
+[2026-12-02 22:41:00 -0600] [2313] [INFO] Finished server process [2313]
+[2026-12-02 22:41:00 -0600] [2311] [INFO] Worker (pid:2315) was sent SIGTERM!
+[2026-12-02 22:41:00 -0600] [2311] [INFO] Worker (pid:2314) was sent SIGTERM!
+[2026-12-02 22:41:00 -0600] [2311] [INFO] Worker (pid:2313) was sent SIGTERM!
+[2026-12-02 22:41:00 -0600] [2311] [INFO] Worker (pid:2312) was sent SIGTERM!
+[2026-12-02 22:41:00 -0600] [2311] [INFO] Shutting down: Master

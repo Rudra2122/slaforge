@@ -1,20 +1,20 @@
 {
- "accuracy": 0.9090909090909091,
- "passed": 10,
+ "accuracy": 1.0,
+ "passed": 11,
  "total": 11,
  "scenarios": {
   "baseline_repeat": {
-   "pass": false,
+   "pass": true,
    "expected": [
     null,
     "no_regression_or_noise"
    ],
-   "top_cause": "postgres_latency",
-   "status": "ok",
+   "top_cause": null,
+   "status": "host_wide",
    "classes": [
+    "INSUFFICIENT_EVIDENCE",
     "NOTE",
-    "OBSERVED",
-    "POSSIBLE_CAUSE"
+    "OBSERVED"
    ],
    "statements": [
     "[NOTE] Runs are not directly comparable: workload_hash: ed18f5b9f4ad2b9b vs 59b892734d1be9c4",
@@ -28,7 +28,7 @@
     "[OBSERVED] Stage 'reserve' mean went from 2.742 ms to 3.478 ms (+0.737 ms, 16% of the server-side increase).",
     "[OBSERVED] Stage 'queue' mean went from 0.037 ms to 0.126 ms (+0.089 ms, 2% of the server-side increase).",
     "[OBSERVED] Stage 'admission' mean went from 0.621 ms to 0.693 ms (+0.073 ms, 2% of the server-side increase).",
-    "[POSSIBLE_CAUSE] Postgres transaction latency increased (pool wait or query time). No configuration difference was recorded, so the cause is not isolated."
+    "[INSUFFICIENT_EVIDENCE] The slowdown is not specific to postgres latency: stage 'auth', which doesn't use that component, rose +171% vs +45% for the component's own stages. That pattern points at the host (CPU frequency/core scheduling, background load, thermal) rather than a component; no component cause is stated."
    ]
   },
   "redis_slowdown": {

@@ -1,0 +1,54 @@
+[2026-12-02 23:22:56 -0600] [12115] [INFO] Starting gunicorn 27.0.1
+[2026-12-02 23:22:56 -0600] [12115] [INFO] Listening at: http://127.0.0.1:8100 (12115)
+[2026-12-02 23:22:56 -0600] [12115] [INFO] Using worker: uvicorn.workers.UvicornWorker
+[2026-12-02 23:22:56 -0600] [12117] [INFO] Booting worker with pid: 12117
+[2026-12-02 23:22:56 -0600] [12118] [INFO] Booting worker with pid: 12118
+[2026-12-02 23:22:56 -0600] [12119] [INFO] Booting worker with pid: 12119
+[2026-12-02 23:22:56 -0600] [12120] [INFO] Booting worker with pid: 12120
+[2026-12-02 23:22:56 -0600] [12115] [INFO] Control socket listening at /Users/rudrabrahmbhatt/.gunicorn/gunicorn.ctl
+[2026-12-02 23:22:56 -0600] [12117] [INFO] Started server process [12117]
+[2026-12-02 23:22:56 -0600] [12117] [INFO] Waiting for application startup.
+[2026-12-02 23:22:56 -0600] [12117] [INFO] Application startup complete.
+[2026-12-02 23:22:56 -0600] [12118] [INFO] Started server process [12118]
+[2026-12-02 23:22:56 -0600] [12118] [INFO] Waiting for application startup.
+[2026-12-02 23:22:56 -0600] [12118] [INFO] Application startup complete.
+[2026-12-02 23:22:56 -0600] [12119] [INFO] Started server process [12119]
+[2026-12-02 23:22:56 -0600] [12119] [INFO] Waiting for application startup.
+[2026-12-02 23:22:56 -0600] [12119] [INFO] Application startup complete.
+[2026-12-02 23:22:56 -0600] [12120] [INFO] Started server process [12120]
+[2026-12-02 23:22:56 -0600] [12120] [INFO] Waiting for application startup.
+[2026-12-02 23:22:56 -0600] [12120] [INFO] Application startup complete.
+{"ts": 1796275391.397897, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "04b4e69c-51e0-4641-b7b8-4c529ffef97d", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796275391.458126, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "847d980e-cef5-4fb8-8ad9-328ff280a71f", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796275391.464489, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "37a94016-1ca1-4154-b5ed-ed008b46f525", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796275391.476732, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "269e8e41-c4ce-4992-9609-e62664f55ed0", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796275391.501203, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "bcdfc65f-981f-4d41-aeb3-0987da74ef5f", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796275406.3318741, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "82df73e0-68c4-4950-9b0e-59d9cf1e1b21", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796275406.372405, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "f1fea6df-ba1d-466e-914f-1248a2811455", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+{"ts": 1796275406.72754, "level": "ERROR", "logger": "slaforge.inference", "msg": "reserve failed", "request_id": "160db798-93d9-469e-8b9c-b4d70ccdbfd2", "error": "TimeoutError: QueuePool limit of size 1 overflow 0 reached, connection timed out, timeout 2.00 (Background on this error at: https://sqlalche.me/e/21/3o7r)"}
+[2026-12-02 23:23:36 -0600] [12115] [INFO] Handling signal: term
+[2026-12-02 23:23:36 -0600] [12119] [INFO] Shutting down
+[2026-12-02 23:23:36 -0600] [12119] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 23:23:36 -0600] [12118] [INFO] Shutting down
+[2026-12-02 23:23:36 -0600] [12118] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 23:23:36 -0600] [12117] [INFO] Shutting down
+[2026-12-02 23:23:36 -0600] [12117] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 23:23:36 -0600] [12120] [INFO] Shutting down
+[2026-12-02 23:23:36 -0600] [12120] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 23:23:36 -0600] [12119] [INFO] Waiting for application shutdown.
+[2026-12-02 23:23:36 -0600] [12119] [INFO] Application shutdown complete.
+[2026-12-02 23:23:36 -0600] [12119] [INFO] Finished server process [12119]
+[2026-12-02 23:23:36 -0600] [12118] [INFO] Waiting for application shutdown.
+[2026-12-02 23:23:36 -0600] [12118] [INFO] Application shutdown complete.
+[2026-12-02 23:23:36 -0600] [12118] [INFO] Finished server process [12118]
+[2026-12-02 23:23:36 -0600] [12117] [INFO] Waiting for application shutdown.
+[2026-12-02 23:23:36 -0600] [12117] [INFO] Application shutdown complete.
+[2026-12-02 23:23:36 -0600] [12117] [INFO] Finished server process [12117]
+[2026-12-02 23:23:36 -0600] [12120] [INFO] Waiting for application shutdown.
+[2026-12-02 23:23:36 -0600] [12120] [INFO] Application shutdown complete.
+[2026-12-02 23:23:36 -0600] [12120] [INFO] Finished server process [12120]
+[2026-12-02 23:23:36 -0600] [12115] [INFO] Worker (pid:12120) was sent SIGTERM!
+[2026-12-02 23:23:36 -0600] [12115] [INFO] Worker (pid:12119) was sent SIGTERM!
+[2026-12-02 23:23:36 -0600] [12115] [INFO] Worker (pid:12118) was sent SIGTERM!
+[2026-12-02 23:23:36 -0600] [12115] [INFO] Worker (pid:12117) was sent SIGTERM!
+[2026-12-02 23:23:36 -0600] [12115] [INFO] Shutting down: Master

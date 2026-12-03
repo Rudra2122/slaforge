@@ -1,0 +1,41 @@
+{
+  "ALL": {
+    "offered": 24013,
+    "offered_rps": 400.21666666666664,
+    "success": 24012,
+    "success_rps": 400.2,
+    "sla_compliant_goodput_rps": 120.44999999999999,
+    "success_rate": 0.9999583558905593,
+    "admission_rejections": 0,
+    "server_errors_5xx": 1,
+    "connection_errors": 0,
+    "p50_ms": 286556.56595754577,
+    "p95_ms": 549821.5806944078,
+    "p99_ms": 564499.4437377031,
+    "p999_ms": 576111.837364231,
+    "p95_ms_from_send": 154189.9705584525,
+    "p99_ms_from_send": 230962.25837450442,
+    "dispatch_lag_p99_ms": 517700.26350720547,
+    "dispatch_lag_max_ms": 525550.0862007019,
+    "loop_lag_p99_ms": 2296.0948747315583,
+    "inflight_cap_wait_p99_ms": 517569.3891030515,
+    "server_e2e_p95_ms": 19.102150000000005,
+    "models": {
+      "small": 24012
+    },
+    "errors": {
+      "504:deadline_expired_in_queue": 1
+    }
+  },
+  "generator": {
+    "generator_cpu_s": 539.647297,
+    "planned": 24013,
+    "duration_s": 60.0,
+    "generator_cpu_util": 8.994121616666666,
+    "procs": 1,
+    "valid": false,
+    "invalid_reason": "generator loop lag p99 2296.1 ms >= 50 ms (add --gen-procs)",
+    "saturated": true,
+    "saturation_note": "server saturated: requests waited up to p99 517569 ms for one of 2000 in-flight slots (latency still counted from intended send)"
+  }
+}

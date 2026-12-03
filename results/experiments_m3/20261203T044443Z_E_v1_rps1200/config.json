@@ -1,0 +1,8 @@
+{
+  "target": "v1",
+  "workers": 4,
+  "env_overrides": {},
+  "quota_rpm": 1000000,
+  "quota_concurrency": 10000,
+  "tier_quotas": []
+}

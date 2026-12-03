@@ -1,0 +1,37 @@
+{
+  "client_success": 23955,
+  "db_completed": 23955,
+  "prometheus_completed": 23955.0,
+  "ledger_rows": 23955,
+  "client_offered": 24159,
+  "prometheus_received": 24159.0,
+  "client_auth_rejected": 0,
+  "db_states": {
+    "COMPLETED": 23955
+  },
+  "analytics_rows": 23955,
+  "dead_letters": 0,
+  "db_nonterminal": 0,
+  "ledger_reconciliation": {
+    "period_settled_vs_ledger_mismatch": 0,
+    "period_reserved_vs_active_mismatch": 0,
+    "completed_without_ledger": 0,
+    "ledger_without_completed": 0,
+    "terminal_with_active_reservation": 0,
+    "invariant_violations": 0,
+    "ledger_overage_rows": 0,
+    "terminal_events_missing_outbox": 0,
+    "ledger_total_micros": 264304,
+    "ok": true
+  },
+  "checks": {
+    "client_success == db_completed": true,
+    "db_completed == prometheus_completed": true,
+    "db_completed == ledger_rows": true,
+    "analytics_rows == terminal_rows": true,
+    "client_offered - auth_rejected - conn_errors <= prometheus_received <= client_offered - auth_rejected": true,
+    "no_nonterminal_requests": true,
+    "ledger_ok": true
+  },
+  "all_ok": true
+}

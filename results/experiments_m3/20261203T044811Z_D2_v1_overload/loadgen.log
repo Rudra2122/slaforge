@@ -1,0 +1,81 @@
+{
+  "ALL": {
+    "offered": 45092,
+    "offered_rps": 1503.0666666666666,
+    "success": 18395,
+    "success_rps": 613.1666666666666,
+    "sla_compliant_goodput_rps": 578.7666666666667,
+    "success_rate": 0.4079437594251752,
+    "admission_rejections": 0,
+    "server_errors_5xx": 6927,
+    "connection_errors": 19770,
+    "p50_ms": 239.33400000000037,
+    "p95_ms": 840.8098999999994,
+    "p99_ms": 913.8742999999998,
+    "p999_ms": 1243.2972939999993,
+    "p95_ms_from_send": 839.8745000000001,
+    "p99_ms_from_send": 912.6613800000006,
+    "dispatch_lag_p99_ms": 7.235440000000392,
+    "dispatch_lag_max_ms": 57.37400000000292,
+    "loop_lag_p99_ms": 4.6737800000005825,
+    "inflight_cap_wait_p99_ms": 2.6570899999992523,
+    "server_e2e_p95_ms": 5.0,
+    "models": {
+      "small": 18395
+    },
+    "errors": {
+      "500:http_500": 6927,
+      "-1:ConnectError": 14404,
+      "-1:ReadError": 5366
+    }
+  },
+  "generator": {
+    "generator_cpu_s": 82.043674,
+    "planned": 45092,
+    "duration_s": 30.0,
+    "procs": 6,
+    "shards": [
+      {
+        "planned": 7441,
+        "generator_cpu_s": 13.530197999999999,
+        "valid": true,
+        "invalid_reason": ""
+      },
+      {
+        "planned": 7649,
+        "generator_cpu_s": 13.952941000000001,
+        "valid": true,
+        "invalid_reason": ""
+      },
+      {
+        "planned": 7494,
+        "generator_cpu_s": 13.656092999999998,
+        "valid": true,
+        "invalid_reason": ""
+      },
+      {
+        "planned": 7596,
+        "generator_cpu_s": 13.757006,
+        "valid": true,
+        "invalid_reason": ""
+      },
+      {
+        "planned": 7480,
+        "generator_cpu_s": 13.541347000000002,
+        "valid": true,
+        "invalid_reason": ""
+      },
+      {
+        "planned": 7432,
+        "generator_cpu_s": 13.606088999999999,
+        "valid": true,
+        "invalid_reason": ""
+      }
+    ],
+    "generator_cpu_util": 2.7347891333333334,
+    "valid": true,
+    "invalid_reason": "",
+    "saturated": false,
+    "saturation_note": ""
+  }
+}
