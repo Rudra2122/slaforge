@@ -174,7 +174,7 @@ def main() -> None:
         procs.append(subprocess.Popen([sys.executable, "-m", "app.persistence"], cwd=ROOT, env=env,
                                       stdout=open(os.path.join(out, "persistence.log"), "w"),
                                       stderr=subprocess.STDOUT, start_new_session=True))
-        wait_http(f"{host}/health/ready")
+        wait_http(f"{host}/health/ready", 60, procs[-2], os.path.join(out, "server.log"))
     else:
         env.update({"DATABASE_URL": f"{a.pg.replace('postgresql://', 'postgresql+psycopg2://')}/{a.db}",
                     "REDIS_URL": a.redis, "SECRET_KEY": "x", "USE_MOCK_MODELS": "true", **extra})
@@ -185,7 +185,7 @@ def main() -> None:
                                        "uvicorn.workers.UvicornWorker", "-b", f"127.0.0.1:{a.port}"],
                                       cwd=srv_dir, env=env, stdout=srv_log, stderr=subprocess.STDOUT,
                                       start_new_session=True))
-        wait_http(f"{host}/health")
+        wait_http(f"{host}/health", 60, procs[-1], os.path.join(out, "server.log"))
 
     keys = {}
     try:
