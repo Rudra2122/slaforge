@@ -1,0 +1,58 @@
+{
+ "suite": "slaforge-quality-v1",
+ "suite_sha256": "6f6462d505896b3918c56ae9bf3ea39c1335d14fc8475af1dec479b8309be19d",
+ "items": 50,
+ "models": {
+  "small": {
+   "model": "small",
+   "loaded": true,
+   "mode": "real"
+  },
+  "large": {
+   "model": "large",
+   "loaded": true,
+   "mode": "real"
+  }
+ },
+ "note": "",
+ "summary": {
+  "small": {
+   "overall": 0.524639424602238,
+   "by_family": {
+    "qa": 1.0,
+    "summarization": 0.12319712301119004,
+    "structured": 1.0,
+    "code": 0.2,
+    "reasoning": 0.3
+   },
+   "latency_p50_ms": 1674.5915829960722,
+   "latency_p95_ms": 1915.0864580005873,
+   "tokens": 8113,
+   "cost_micros": 1623,
+   "errors": 0
+  },
+  "large": {
+   "overall": 0.6836980493343272,
+   "by_family": {
+    "qa": 0.8,
+    "summarization": 0.11849024667163581,
+    "structured": 1.0,
+    "code": 0.7,
+    "reasoning": 0.8
+   },
+   "latency_p50_ms": 4514.804666003329,
+   "latency_p95_ms": 4679.188124995562,
+   "tokens": 8111,
+   "cost_micros": 6489,
+   "errors": 0
+  }
+ },
+ "large_minus_small": {
+  "mean": 0.15905862473208915,
+  "ci95": [
+   0.0358515471626908,
+   0.28451283868586197
+  ]
+ },
+ "decision": "prefer_large_justified"
+}

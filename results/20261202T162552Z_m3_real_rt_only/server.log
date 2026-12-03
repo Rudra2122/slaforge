@@ -1,0 +1,26 @@
+[2026-12-02 10:26:00 -0600] [78991] [INFO] Starting gunicorn 27.0.1
+[2026-12-02 10:26:00 -0600] [78991] [INFO] Listening at: http://127.0.0.1:8100 (78991)
+[2026-12-02 10:26:00 -0600] [78991] [INFO] Using worker: uvicorn.workers.UvicornWorker
+[2026-12-02 10:26:00 -0600] [78993] [INFO] Booting worker with pid: 78993
+[2026-12-02 10:26:00 -0600] [78994] [INFO] Booting worker with pid: 78994
+[2026-12-02 10:26:00 -0600] [78991] [INFO] Control socket listening at /Users/rudrabrahmbhatt/.gunicorn/gunicorn.ctl
+[2026-12-02 10:26:01 -0600] [78993] [INFO] Started server process [78993]
+[2026-12-02 10:26:01 -0600] [78993] [INFO] Waiting for application startup.
+[2026-12-02 10:26:01 -0600] [78994] [INFO] Started server process [78994]
+[2026-12-02 10:26:01 -0600] [78994] [INFO] Waiting for application startup.
+[2026-12-02 10:26:04 -0600] [78994] [INFO] Application startup complete.
+[2026-12-02 10:26:04 -0600] [78993] [INFO] Application startup complete.
+[2026-12-02 10:29:23 -0600] [78991] [INFO] Handling signal: term
+[2026-12-02 10:29:23 -0600] [78994] [INFO] Shutting down
+[2026-12-02 10:29:23 -0600] [78994] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 10:29:23 -0600] [78993] [INFO] Shutting down
+[2026-12-02 10:29:23 -0600] [78993] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 10:29:23 -0600] [78994] [INFO] Waiting for application shutdown.
+[2026-12-02 10:29:23 -0600] [78994] [INFO] Application shutdown complete.
+[2026-12-02 10:29:23 -0600] [78994] [INFO] Finished server process [78994]
+[2026-12-02 10:29:23 -0600] [78993] [INFO] Waiting for application shutdown.
+[2026-12-02 10:29:23 -0600] [78993] [INFO] Application shutdown complete.
+[2026-12-02 10:29:23 -0600] [78993] [INFO] Finished server process [78993]
+[2026-12-02 10:29:23 -0600] [78991] [INFO] Worker (pid:78994) was sent SIGTERM!
+[2026-12-02 10:29:23 -0600] [78991] [INFO] Worker (pid:78993) was sent SIGTERM!
+[2026-12-02 10:29:23 -0600] [78991] [INFO] Shutting down: Master

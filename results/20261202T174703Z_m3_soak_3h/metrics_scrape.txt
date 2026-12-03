@@ -1,0 +1,313 @@
+# HELP slaforge_process_cpu_seconds_total Process CPU time
+# TYPE slaforge_process_cpu_seconds_total counter
+slaforge_process_cpu_seconds_total{role="api"} 3428.104446064
+slaforge_process_cpu_seconds_total{role="persistence"} 258.987639012
+# HELP slaforge_requests_received_total Inference requests received
+# TYPE slaforge_requests_received_total counter
+slaforge_requests_received_total{tier="standard"} 432135.0
+slaforge_requests_received_total{tier="realtime"} 161525.0
+slaforge_requests_received_total{tier="batch"} 269355.0
+# HELP slaforge_routing_decisions_total Router decisions
+# TYPE slaforge_routing_decisions_total counter
+slaforge_routing_decisions_total{model="small",reason="within_deadline",tier="standard"} 432135.0
+slaforge_routing_decisions_total{model="small",reason="within_deadline",tier="realtime"} 161525.0
+slaforge_routing_decisions_total{model="small",reason="cost_policy",tier="batch"} 269355.0
+# HELP slaforge_requests_terminal_total Admitted requests by terminal outcome
+# TYPE slaforge_requests_terminal_total counter
+slaforge_requests_terminal_total{model="small",outcome="COMPLETED",tier="standard"} 432135.0
+slaforge_requests_terminal_total{model="small",outcome="COMPLETED",tier="realtime"} 161525.0
+slaforge_requests_terminal_total{model="small",outcome="COMPLETED",tier="batch"} 269355.0
+# HELP slaforge_tokens_total Tokens processed
+# TYPE slaforge_tokens_total counter
+slaforge_tokens_total{kind="prompt",model="small"} 4.4222248e+07
+slaforge_tokens_total{kind="completion",model="small"} 8.7050194e+07
+# HELP slaforge_charged_micros_total Settled charges (micro-USD)
+# TYPE slaforge_charged_micros_total counter
+slaforge_charged_micros_total{model="small",tier="standard"} 1.1753724e+07
+slaforge_charged_micros_total{model="small",tier="realtime"} 3.053416e+06
+slaforge_charged_micros_total{model="small",tier="batch"} 1.1792674e+07
+# HELP slaforge_processes Live processes
+# TYPE slaforge_processes gauge
+slaforge_processes{role="persistence"} 1.0
+slaforge_processes{role="api"} 4.0
+# HELP slaforge_process_rss_bytes Resident memory
+# TYPE slaforge_process_rss_bytes gauge
+slaforge_process_rss_bytes{role="persistence"} 3.7732352e+07
+slaforge_process_rss_bytes{role="api"} 1.0985472e+08
+# HELP slaforge_process_open_fds Open file descriptors
+# TYPE slaforge_process_open_fds gauge
+slaforge_process_open_fds{role="persistence"} 20.0
+slaforge_process_open_fds{role="api"} 167.0
+# HELP slaforge_db_pool_checked_out DB connections checked out
+# TYPE slaforge_db_pool_checked_out gauge
+slaforge_db_pool_checked_out{role="persistence"} 0.0
+slaforge_db_pool_checked_out{role="api"} 0.0
+# HELP slaforge_host_memory_available_bytes Host available memory
+# TYPE slaforge_host_memory_available_bytes gauge
+slaforge_host_memory_available_bytes 5.173346304e+09
+# HELP slaforge_event_loop_lag_seconds Event loop scheduling lag
+# TYPE slaforge_event_loop_lag_seconds histogram
+slaforge_event_loop_lag_seconds_sum 210.5059999995865
+slaforge_event_loop_lag_seconds_bucket{le="0.001"} 75713.0
+slaforge_event_loop_lag_seconds_bucket{le="0.005"} 172613.0
+slaforge_event_loop_lag_seconds_bucket{le="0.01"} 172646.0
+slaforge_event_loop_lag_seconds_bucket{le="0.025"} 172672.0
+slaforge_event_loop_lag_seconds_bucket{le="0.05"} 172689.0
+slaforge_event_loop_lag_seconds_bucket{le="0.1"} 172690.0
+slaforge_event_loop_lag_seconds_bucket{le="0.25"} 172690.0
+slaforge_event_loop_lag_seconds_bucket{le="1.0"} 172690.0
+slaforge_event_loop_lag_seconds_bucket{le="+Inf"} 172690.0
+slaforge_event_loop_lag_seconds_count 172690.0
+# HELP slaforge_stage_latency_seconds Per-stage latency
+# TYPE slaforge_stage_latency_seconds histogram
+slaforge_stage_latency_seconds_sum{stage="auth"} 319.94982007199735
+slaforge_stage_latency_seconds_bucket{le="0.001",stage="auth"} 849987.0
+slaforge_stage_latency_seconds_bucket{le="0.002",stage="auth"} 860280.0
+slaforge_stage_latency_seconds_bucket{le="0.005",stage="auth"} 862234.0
+slaforge_stage_latency_seconds_bucket{le="0.01",stage="auth"} 862502.0
+slaforge_stage_latency_seconds_bucket{le="0.015",stage="auth"} 862619.0
+slaforge_stage_latency_seconds_bucket{le="0.02",stage="auth"} 862704.0
+slaforge_stage_latency_seconds_bucket{le="0.025",stage="auth"} 862767.0
+slaforge_stage_latency_seconds_bucket{le="0.03",stage="auth"} 862822.0
+slaforge_stage_latency_seconds_bucket{le="0.05",stage="auth"} 862917.0
+slaforge_stage_latency_seconds_bucket{le="0.075",stage="auth"} 862998.0
+slaforge_stage_latency_seconds_bucket{le="0.1",stage="auth"} 863010.0
+slaforge_stage_latency_seconds_bucket{le="0.15",stage="auth"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.2",stage="auth"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.3",stage="auth"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.4",stage="auth"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.5",stage="auth"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.75",stage="auth"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="1.0",stage="auth"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="2.0",stage="auth"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="5.0",stage="auth"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="+Inf",stage="auth"} 863015.0
+slaforge_stage_latency_seconds_count{stage="auth"} 863015.0
+slaforge_stage_latency_seconds_sum{stage="admission"} 343.5413153700037
+slaforge_stage_latency_seconds_bucket{le="0.001",stage="admission"} 851513.0
+slaforge_stage_latency_seconds_bucket{le="0.002",stage="admission"} 861968.0
+slaforge_stage_latency_seconds_bucket{le="0.005",stage="admission"} 862766.0
+slaforge_stage_latency_seconds_bucket{le="0.01",stage="admission"} 862820.0
+slaforge_stage_latency_seconds_bucket{le="0.015",stage="admission"} 862837.0
+slaforge_stage_latency_seconds_bucket{le="0.02",stage="admission"} 862848.0
+slaforge_stage_latency_seconds_bucket{le="0.025",stage="admission"} 862864.0
+slaforge_stage_latency_seconds_bucket{le="0.03",stage="admission"} 862900.0
+slaforge_stage_latency_seconds_bucket{le="0.05",stage="admission"} 862973.0
+slaforge_stage_latency_seconds_bucket{le="0.075",stage="admission"} 863002.0
+slaforge_stage_latency_seconds_bucket{le="0.1",stage="admission"} 863013.0
+slaforge_stage_latency_seconds_bucket{le="0.15",stage="admission"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.2",stage="admission"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.3",stage="admission"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.4",stage="admission"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.5",stage="admission"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.75",stage="admission"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="1.0",stage="admission"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="2.0",stage="admission"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="5.0",stage="admission"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="+Inf",stage="admission"} 863015.0
+slaforge_stage_latency_seconds_count{stage="admission"} 863015.0
+slaforge_stage_latency_seconds_sum{stage="reserve"} 1565.4306280200221
+slaforge_stage_latency_seconds_bucket{le="0.001",stage="reserve"} 10878.0
+slaforge_stage_latency_seconds_bucket{le="0.002",stage="reserve"} 670230.0
+slaforge_stage_latency_seconds_bucket{le="0.005",stage="reserve"} 858288.0
+slaforge_stage_latency_seconds_bucket{le="0.01",stage="reserve"} 862097.0
+slaforge_stage_latency_seconds_bucket{le="0.015",stage="reserve"} 862370.0
+slaforge_stage_latency_seconds_bucket{le="0.02",stage="reserve"} 862505.0
+slaforge_stage_latency_seconds_bucket{le="0.025",stage="reserve"} 862610.0
+slaforge_stage_latency_seconds_bucket{le="0.03",stage="reserve"} 862709.0
+slaforge_stage_latency_seconds_bucket{le="0.05",stage="reserve"} 862867.0
+slaforge_stage_latency_seconds_bucket{le="0.075",stage="reserve"} 862922.0
+slaforge_stage_latency_seconds_bucket{le="0.1",stage="reserve"} 862968.0
+slaforge_stage_latency_seconds_bucket{le="0.15",stage="reserve"} 862990.0
+slaforge_stage_latency_seconds_bucket{le="0.2",stage="reserve"} 863009.0
+slaforge_stage_latency_seconds_bucket{le="0.3",stage="reserve"} 863013.0
+slaforge_stage_latency_seconds_bucket{le="0.4",stage="reserve"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.5",stage="reserve"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.75",stage="reserve"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="1.0",stage="reserve"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="2.0",stage="reserve"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="5.0",stage="reserve"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="+Inf",stage="reserve"} 863015.0
+slaforge_stage_latency_seconds_count{stage="reserve"} 863015.0
+slaforge_stage_latency_seconds_sum{stage="queue"} 17.573168797999283
+slaforge_stage_latency_seconds_bucket{le="0.001",stage="queue"} 863012.0
+slaforge_stage_latency_seconds_bucket{le="0.002",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.005",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.01",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.015",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.02",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.025",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.03",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.05",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.075",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.1",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.15",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.2",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.3",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.4",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.5",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.75",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="1.0",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="2.0",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="5.0",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="+Inf",stage="queue"} 863015.0
+slaforge_stage_latency_seconds_count{stage="queue"} 863015.0
+slaforge_stage_latency_seconds_sum{stage="exec"} 44284.44261438847
+slaforge_stage_latency_seconds_bucket{le="0.001",stage="exec"} 0.0
+slaforge_stage_latency_seconds_bucket{le="0.002",stage="exec"} 0.0
+slaforge_stage_latency_seconds_bucket{le="0.005",stage="exec"} 0.0
+slaforge_stage_latency_seconds_bucket{le="0.01",stage="exec"} 1041.0
+slaforge_stage_latency_seconds_bucket{le="0.015",stage="exec"} 20341.0
+slaforge_stage_latency_seconds_bucket{le="0.02",stage="exec"} 69052.0
+slaforge_stage_latency_seconds_bucket{le="0.025",stage="exec"} 140256.0
+slaforge_stage_latency_seconds_bucket{le="0.03",stage="exec"} 219084.0
+slaforge_stage_latency_seconds_bucket{le="0.05",stage="exec"} 504304.0
+slaforge_stage_latency_seconds_bucket{le="0.075",stage="exec"} 707550.0
+slaforge_stage_latency_seconds_bucket{le="0.1",stage="exec"} 798766.0
+slaforge_stage_latency_seconds_bucket{le="0.15",stage="exec"} 856002.0
+slaforge_stage_latency_seconds_bucket{le="0.2",stage="exec"} 862362.0
+slaforge_stage_latency_seconds_bucket{le="0.3",stage="exec"} 862968.0
+slaforge_stage_latency_seconds_bucket{le="0.4",stage="exec"} 862998.0
+slaforge_stage_latency_seconds_bucket{le="0.5",stage="exec"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.75",stage="exec"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="1.0",stage="exec"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="2.0",stage="exec"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="5.0",stage="exec"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="+Inf",stage="exec"} 863015.0
+slaforge_stage_latency_seconds_count{stage="exec"} 863015.0
+slaforge_stage_latency_seconds_sum{stage="complete"} 2134.4426642950143
+slaforge_stage_latency_seconds_bucket{le="0.001",stage="complete"} 1198.0
+slaforge_stage_latency_seconds_bucket{le="0.002",stage="complete"} 234142.0
+slaforge_stage_latency_seconds_bucket{le="0.005",stage="complete"} 851806.0
+slaforge_stage_latency_seconds_bucket{le="0.01",stage="complete"} 861658.0
+slaforge_stage_latency_seconds_bucket{le="0.015",stage="complete"} 862069.0
+slaforge_stage_latency_seconds_bucket{le="0.02",stage="complete"} 862257.0
+slaforge_stage_latency_seconds_bucket{le="0.025",stage="complete"} 862387.0
+slaforge_stage_latency_seconds_bucket{le="0.03",stage="complete"} 862533.0
+slaforge_stage_latency_seconds_bucket{le="0.05",stage="complete"} 862811.0
+slaforge_stage_latency_seconds_bucket{le="0.075",stage="complete"} 862921.0
+slaforge_stage_latency_seconds_bucket{le="0.1",stage="complete"} 862958.0
+slaforge_stage_latency_seconds_bucket{le="0.15",stage="complete"} 863001.0
+slaforge_stage_latency_seconds_bucket{le="0.2",stage="complete"} 863012.0
+slaforge_stage_latency_seconds_bucket{le="0.3",stage="complete"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.4",stage="complete"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.5",stage="complete"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="0.75",stage="complete"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="1.0",stage="complete"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="2.0",stage="complete"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="5.0",stage="complete"} 863015.0
+slaforge_stage_latency_seconds_bucket{le="+Inf",stage="complete"} 863015.0
+slaforge_stage_latency_seconds_count{stage="complete"} 863015.0
+# HELP slaforge_route_prediction_ratio actual_exec / predicted_exec
+# TYPE slaforge_route_prediction_ratio histogram
+slaforge_route_prediction_ratio_sum{model="small"} 453637.38995061564
+slaforge_route_prediction_ratio_bucket{le="0.25",model="small"} 83085.0
+slaforge_route_prediction_ratio_bucket{le="0.5",model="small"} 470656.0
+slaforge_route_prediction_ratio_bucket{le="0.75",model="small"} 714081.0
+slaforge_route_prediction_ratio_bucket{le="0.9",model="small"} 788067.0
+slaforge_route_prediction_ratio_bucket{le="1.0",model="small"} 817856.0
+slaforge_route_prediction_ratio_bucket{le="1.1",model="small"} 836383.0
+slaforge_route_prediction_ratio_bucket{le="1.25",model="small"} 851485.0
+slaforge_route_prediction_ratio_bucket{le="1.5",model="small"} 860285.0
+slaforge_route_prediction_ratio_bucket{le="2.0",model="small"} 862791.0
+slaforge_route_prediction_ratio_bucket{le="4.0",model="small"} 863010.0
+slaforge_route_prediction_ratio_bucket{le="+Inf",model="small"} 863015.0
+slaforge_route_prediction_ratio_count{model="small"} 863015.0
+# HELP slaforge_e2e_latency_seconds Server-side end-to-end latency (see SLA_CONTRACTS.md)
+# TYPE slaforge_e2e_latency_seconds histogram
+slaforge_e2e_latency_seconds_sum{outcome="COMPLETED",tier="batch"} 22037.728966999748
+slaforge_e2e_latency_seconds_bucket{le="0.001",outcome="COMPLETED",tier="batch"} 0.0
+slaforge_e2e_latency_seconds_bucket{le="0.002",outcome="COMPLETED",tier="batch"} 0.0
+slaforge_e2e_latency_seconds_bucket{le="0.005",outcome="COMPLETED",tier="batch"} 0.0
+slaforge_e2e_latency_seconds_bucket{le="0.01",outcome="COMPLETED",tier="batch"} 0.0
+slaforge_e2e_latency_seconds_bucket{le="0.015",outcome="COMPLETED",tier="batch"} 0.0
+slaforge_e2e_latency_seconds_bucket{le="0.02",outcome="COMPLETED",tier="batch"} 3.0
+slaforge_e2e_latency_seconds_bucket{le="0.025",outcome="COMPLETED",tier="batch"} 193.0
+slaforge_e2e_latency_seconds_bucket{le="0.03",outcome="COMPLETED",tier="batch"} 1544.0
+slaforge_e2e_latency_seconds_bucket{le="0.05",outcome="COMPLETED",tier="batch"} 39419.0
+slaforge_e2e_latency_seconds_bucket{le="0.075",outcome="COMPLETED",tier="batch"} 125827.0
+slaforge_e2e_latency_seconds_bucket{le="0.1",outcome="COMPLETED",tier="batch"} 201672.0
+slaforge_e2e_latency_seconds_bucket{le="0.15",outcome="COMPLETED",tier="batch"} 261524.0
+slaforge_e2e_latency_seconds_bucket{le="0.2",outcome="COMPLETED",tier="batch"} 268643.0
+slaforge_e2e_latency_seconds_bucket{le="0.3",outcome="COMPLETED",tier="batch"} 269300.0
+slaforge_e2e_latency_seconds_bucket{le="0.4",outcome="COMPLETED",tier="batch"} 269335.0
+slaforge_e2e_latency_seconds_bucket{le="0.5",outcome="COMPLETED",tier="batch"} 269354.0
+slaforge_e2e_latency_seconds_bucket{le="0.75",outcome="COMPLETED",tier="batch"} 269355.0
+slaforge_e2e_latency_seconds_bucket{le="1.0",outcome="COMPLETED",tier="batch"} 269355.0
+slaforge_e2e_latency_seconds_bucket{le="2.0",outcome="COMPLETED",tier="batch"} 269355.0
+slaforge_e2e_latency_seconds_bucket{le="5.0",outcome="COMPLETED",tier="batch"} 269355.0
+slaforge_e2e_latency_seconds_bucket{le="+Inf",outcome="COMPLETED",tier="batch"} 269355.0
+slaforge_e2e_latency_seconds_count{outcome="COMPLETED",tier="batch"} 269355.0
+slaforge_e2e_latency_seconds_sum{outcome="COMPLETED",tier="standard"} 19964.011564999833
+slaforge_e2e_latency_seconds_bucket{le="0.001",outcome="COMPLETED",tier="standard"} 0.0
+slaforge_e2e_latency_seconds_bucket{le="0.002",outcome="COMPLETED",tier="standard"} 0.0
+slaforge_e2e_latency_seconds_bucket{le="0.005",outcome="COMPLETED",tier="standard"} 0.0
+slaforge_e2e_latency_seconds_bucket{le="0.01",outcome="COMPLETED",tier="standard"} 0.0
+slaforge_e2e_latency_seconds_bucket{le="0.015",outcome="COMPLETED",tier="standard"} 197.0
+slaforge_e2e_latency_seconds_bucket{le="0.02",outcome="COMPLETED",tier="standard"} 5948.0
+slaforge_e2e_latency_seconds_bucket{le="0.025",outcome="COMPLETED",tier="standard"} 29158.0
+slaforge_e2e_latency_seconds_bucket{le="0.03",outcome="COMPLETED",tier="standard"} 70000.0
+slaforge_e2e_latency_seconds_bucket{le="0.05",outcome="COMPLETED",tier="standard"} 276597.0
+slaforge_e2e_latency_seconds_bucket{le="0.075",outcome="COMPLETED",tier="standard"} 407165.0
+slaforge_e2e_latency_seconds_bucket{le="0.1",outcome="COMPLETED",tier="standard"} 429319.0
+slaforge_e2e_latency_seconds_bucket{le="0.15",outcome="COMPLETED",tier="standard"} 431968.0
+slaforge_e2e_latency_seconds_bucket{le="0.2",outcome="COMPLETED",tier="standard"} 432084.0
+slaforge_e2e_latency_seconds_bucket{le="0.3",outcome="COMPLETED",tier="standard"} 432133.0
+slaforge_e2e_latency_seconds_bucket{le="0.4",outcome="COMPLETED",tier="standard"} 432135.0
+slaforge_e2e_latency_seconds_bucket{le="0.5",outcome="COMPLETED",tier="standard"} 432135.0
+slaforge_e2e_latency_seconds_bucket{le="0.75",outcome="COMPLETED",tier="standard"} 432135.0
+slaforge_e2e_latency_seconds_bucket{le="1.0",outcome="COMPLETED",tier="standard"} 432135.0
+slaforge_e2e_latency_seconds_bucket{le="2.0",outcome="COMPLETED",tier="standard"} 432135.0
+slaforge_e2e_latency_seconds_bucket{le="5.0",outcome="COMPLETED",tier="standard"} 432135.0
+slaforge_e2e_latency_seconds_bucket{le="+Inf",outcome="COMPLETED",tier="standard"} 432135.0
+slaforge_e2e_latency_seconds_count{outcome="COMPLETED",tier="standard"} 432135.0
+slaforge_e2e_latency_seconds_sum{outcome="COMPLETED",tier="realtime"} 4354.756724999961
+slaforge_e2e_latency_seconds_bucket{le="0.001",outcome="COMPLETED",tier="realtime"} 0.0
+slaforge_e2e_latency_seconds_bucket{le="0.002",outcome="COMPLETED",tier="realtime"} 0.0
+slaforge_e2e_latency_seconds_bucket{le="0.005",outcome="COMPLETED",tier="realtime"} 0.0
+slaforge_e2e_latency_seconds_bucket{le="0.01",outcome="COMPLETED",tier="realtime"} 89.0
+slaforge_e2e_latency_seconds_bucket{le="0.015",outcome="COMPLETED",tier="realtime"} 7876.0
+slaforge_e2e_latency_seconds_bucket{le="0.02",outcome="COMPLETED",tier="realtime"} 37463.0
+slaforge_e2e_latency_seconds_bucket{le="0.025",outcome="COMPLETED",tier="realtime"} 75725.0
+slaforge_e2e_latency_seconds_bucket{le="0.03",outcome="COMPLETED",tier="realtime"} 109933.0
+slaforge_e2e_latency_seconds_bucket{le="0.05",outcome="COMPLETED",tier="realtime"} 158725.0
+slaforge_e2e_latency_seconds_bucket{le="0.075",outcome="COMPLETED",tier="realtime"} 161463.0
+slaforge_e2e_latency_seconds_bucket{le="0.1",outcome="COMPLETED",tier="realtime"} 161510.0
+slaforge_e2e_latency_seconds_bucket{le="0.15",outcome="COMPLETED",tier="realtime"} 161521.0
+slaforge_e2e_latency_seconds_bucket{le="0.2",outcome="COMPLETED",tier="realtime"} 161524.0
+slaforge_e2e_latency_seconds_bucket{le="0.3",outcome="COMPLETED",tier="realtime"} 161525.0
+slaforge_e2e_latency_seconds_bucket{le="0.4",outcome="COMPLETED",tier="realtime"} 161525.0
+slaforge_e2e_latency_seconds_bucket{le="0.5",outcome="COMPLETED",tier="realtime"} 161525.0
+slaforge_e2e_latency_seconds_bucket{le="0.75",outcome="COMPLETED",tier="realtime"} 161525.0
+slaforge_e2e_latency_seconds_bucket{le="1.0",outcome="COMPLETED",tier="realtime"} 161525.0
+slaforge_e2e_latency_seconds_bucket{le="2.0",outcome="COMPLETED",tier="realtime"} 161525.0
+slaforge_e2e_latency_seconds_bucket{le="5.0",outcome="COMPLETED",tier="realtime"} 161525.0
+slaforge_e2e_latency_seconds_bucket{le="+Inf",outcome="COMPLETED",tier="realtime"} 161525.0
+slaforge_e2e_latency_seconds_count{outcome="COMPLETED",tier="realtime"} 161525.0
+# HELP slaforge_draining 1 while shutting down
+# TYPE slaforge_draining gauge
+slaforge_draining 0.0
+# HELP slaforge_outbox_backlog Unpublished outbox rows
+# TYPE slaforge_outbox_backlog gauge
+slaforge_outbox_backlog 0.0
+# HELP slaforge_stream_pending Delivered-but-unacked stream entries
+# TYPE slaforge_stream_pending gauge
+slaforge_stream_pending 0.0
+# HELP slaforge_host_cpu_utilization Host CPU utilisation 0..1
+# TYPE slaforge_host_cpu_utilization gauge
+slaforge_host_cpu_utilization 0.21
+# HELP slaforge_host_temperature_celsius Max sensor temperature if exposed by the OS
+# TYPE slaforge_host_temperature_celsius gauge
+slaforge_host_temperature_celsius 0.0
+# HELP slaforge_queue_depth Queued requests (per process; summed = cluster total)
+# TYPE slaforge_queue_depth gauge
+slaforge_queue_depth{model="small",tier="batch"} 0.0
+slaforge_queue_depth{model="small",tier="realtime"} 0.0
+slaforge_queue_depth{model="small",tier="standard"} 0.0
+# HELP slaforge_running Executing requests
+# TYPE slaforge_running gauge
+slaforge_running{model="small"} 0.0
+# HELP slaforge_persist_events_total Consumer results
+# TYPE slaforge_persist_events_total counter
+slaforge_persist_events_total{result="inserted"} 863015.0
+slaforge_persist_events_total{result="duplicate"} 0.0

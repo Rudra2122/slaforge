@@ -1,0 +1,17 @@
+/Users/rudrabrahmbhatt/slaforge/app/model_server.py:53: DeprecationWarning: 
+        on_event is deprecated, use lifespan event handlers instead.
+
+        Read more about it in the
+        [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+        
+  @app.on_event("startup")
+/Users/rudrabrahmbhatt/slaforge/app/model_server.py:62: DeprecationWarning: 
+        on_event is deprecated, use lifespan event handlers instead.
+
+        Read more about it in the
+        [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+        
+  @app.on_event("shutdown")
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:02<13:17,  2.37s/it]Loading weights:  54%|█████▍    | 183/338 [00:02<00:01, 100.78it/s]Loading weights:  75%|███████▍  | 252/338 [00:03<00:00, 110.75it/s]Loading weights:  88%|████████▊ | 296/338 [00:03<00:00, 103.39it/s]Loading weights:  96%|█████████▋| 326/338 [00:03<00:00, 111.38it/s]Loading weights: 100%|██████████| 338/338 [00:03<00:00, 88.51it/s] 
+/opt/anaconda3/lib/python3.12/multiprocessing/resource_tracker.py:254: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '

@@ -1,0 +1,46 @@
+/Users/rudrabrahmbhatt/slaforge/app/model_server.py:53: DeprecationWarning: 
+        on_event is deprecated, use lifespan event handlers instead.
+
+        Read more about it in the
+        [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+        
+  @app.on_event("startup")
+/Users/rudrabrahmbhatt/slaforge/app/model_server.py:62: DeprecationWarning: 
+        on_event is deprecated, use lifespan event handlers instead.
+
+        Read more about it in the
+        [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+        
+  @app.on_event("shutdown")
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:01<09:09,  1.63s/it]Loading weights:  54%|█████▍    | 183/338 [00:01<00:01, 143.12it/s]Loading weights:  78%|███████▊  | 263/338 [00:02<00:00, 151.38it/s]Loading weights:  93%|█████████▎| 314/338 [00:02<00:00, 121.77it/s]Loading weights: 100%|██████████| 338/338 [00:03<00:00, 111.26it/s]
+ERROR:    Traceback (most recent call last):
+  File "/Users/rudrabrahmbhatt/slaforge/.venv/lib/python3.12/site-packages/starlette/routing.py", line 661, in lifespan
+    async with self.lifespan_context(app) as maybe_state:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rudrabrahmbhatt/slaforge/.venv/lib/python3.12/site-packages/fastapi/routing.py", line 282, in __aenter__
+    await self._router._startup()
+  File "/Users/rudrabrahmbhatt/slaforge/.venv/lib/python3.12/site-packages/fastapi/routing.py", line 6891, in _startup
+    await handler()
+  File "/Users/rudrabrahmbhatt/slaforge/app/model_server.py", line 59, in _load
+    from app.telemetry.resources import ResourceSampler
+  File "/Users/rudrabrahmbhatt/slaforge/app/telemetry/resources.py", line 21, in <module>
+    HOST_CPU = Gauge("slaforge_host_cpu_utilization", "Host CPU utilisation 0..1", multiprocess_mode="livemax")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rudrabrahmbhatt/slaforge/.venv/lib/python3.12/site-packages/prometheus_client/metrics.py", line 427, in __init__
+    super().__init__(
+  File "/Users/rudrabrahmbhatt/slaforge/.venv/lib/python3.12/site-packages/prometheus_client/metrics.py", line 131, in __init__
+    self._metric_init()
+  File "/Users/rudrabrahmbhatt/slaforge/.venv/lib/python3.12/site-packages/prometheus_client/metrics.py", line 441, in _metric_init
+    self._value = values.ValueClass(
+                  ^^^^^^^^^^^^^^^^^^
+  File "/Users/rudrabrahmbhatt/slaforge/.venv/lib/python3.12/site-packages/prometheus_client/values.py", line 84, in __init__
+    self.__reset()
+  File "/Users/rudrabrahmbhatt/slaforge/.venv/lib/python3.12/site-packages/prometheus_client/values.py", line 98, in __reset
+    files[file_prefix] = MmapedDict(filename)
+                         ^^^^^^^^^^^^^^^^^^^^
+  File "/Users/rudrabrahmbhatt/slaforge/.venv/lib/python3.12/site-packages/prometheus_client/mmap_dict.py", line 64, in __init__
+    self._f = open(filename, 'rb' if read_mode else 'a+b')
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/sf_prom_8100/gauge_livemax_78301.db'
+
+ERROR:    Application startup failed. Exiting.
