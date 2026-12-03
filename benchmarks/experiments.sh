@@ -47,4 +47,21 @@ D)  # overload: offered load well above capacity; must degrade with 429/503/504,
     # "invalid" for latency claims; they are used only for error-class evidence.
     run --target v1 --v1-dir "$V1" --label D_v1_overload $(mix 500) --duration 30
     run --target v2 --label D_v2noop_overload $(mix 500) --duration 30 --env BACKEND_MODE=noop ;;
+E)  # capacity to the knee on a machine where one generator process is the limit (M3: A never
+    # saturated the servers). 4 generator processes; same 20/50/30 mix.
+    G="--gen-procs 4"
+    for T in 400 600 800 1000 1200; do
+      run --target v1 --v1-dir "$V1" --label "E_v1_rps$T" $(mix $T) --duration 30 $G
+      run --target v2 --label "E_v2noop_rps$T" $(mix $T) --duration 30 --env BACKEND_MODE=noop $G
+      run --target v1 --v1-dir "$V0" --label "E_v0recon_rps$T" $(mix $T) --duration 30 $G
+    done ;;
+D2) # overload with a generator that can actually deliver it (D was generator-bound on the M3)
+    G="--gen-procs 6"
+    run --target v1 --v1-dir "$V1" --label D2_v1_overload $(mix 1500) --duration 30 $G
+    run --target v2 --label D2_v2noop_overload $(mix 1500) --duration 30 --env BACKEND_MODE=noop $G ;;
+F)  # latency vs offered load WITH CPU cluster frequency/activity (macOS, needs passwordless
+    # powermetrics): tests whether "latency falls as load rises" is the SoC clocking up.
+    for T in 50 100 200 400; do
+      run --target v2 --label "F_v2noop_power_rps$T" $(mix $T) --duration 60 --env BACKEND_MODE=noop --power
+    done ;;
 esac

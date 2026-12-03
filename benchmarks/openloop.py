@@ -68,7 +68,8 @@ def schedule(rates: dict[str, float], duration: float, seed: int, poisson: bool)
 
 
 async def run(host: str, path: str, keys: dict[str, str], rates: dict[str, float], duration: float,
-              seed: int, poisson: bool, timeout_s: float, max_inflight: int) -> tuple[list[Rec], dict]:
+              seed: int, poisson: bool, timeout_s: float, max_inflight: int,
+              start_at: float | None = None) -> tuple[list[Rec], dict]:
     plan = schedule(rates, duration, seed, poisson)
     rng = random.Random(seed + 1)
     recs: list[Rec] = []
@@ -76,7 +77,8 @@ async def run(host: str, path: str, keys: dict[str, str], rates: dict[str, float
     limits = httpx.Limits(max_connections=max_inflight, max_keepalive_connections=max_inflight)
     ru0 = resource.getrusage(resource.RUSAGE_SELF)
     async with httpx.AsyncClient(base_url=host, timeout=timeout_s, limits=limits) as client:
-        t0 = time.perf_counter() + 0.5
+        # start_at (wall clock) aligns several generator processes on one shared timeline
+        t0 = time.perf_counter() + (max(0.0, start_at - time.time()) if start_at else 0.5)
         tasks = []
 
         async def fire(rec: Rec, body: dict, headers: dict):
@@ -179,6 +181,67 @@ def write_raw(recs: list[Rec], path: str) -> None:
                         r.model, f"{r.server_e2e_ms:.3f}", r.deadline_met])
 
 
+def read_raw(path: str) -> list[Rec]:
+    with gzip.open(path, "rt", newline="") as f:
+        return [Rec(tier=r["tier"], intended_s=float(r["intended_s"]), sent_s=float(r["sent_s"]),
+                    done_s=float(r["done_s"]), status=int(r["status"]), error=r["error"], model=r["model"],
+                    server_e2e_ms=float(r["server_e2e_ms"]), deadline_met=int(r["deadline_met"]))
+                for r in csv.DictReader(f)]
+
+
+def run_sharded(a, rates: dict[str, float]) -> tuple[list[Rec], dict]:
+    """--procs N: N generator processes, each with rate/N per tier and its own seed, all on one
+    shared start time. A sum of independent Poisson processes is Poisson at the full rate, so the
+    offered workload is the same shape; only the generator's CPU ceiling moves. Each shard does its
+    own dispatch-lag accounting; the merged run is valid only if the merged lag is."""
+    import subprocess
+    import sys
+    go = os.path.join(a.out, "_go")
+    if os.path.exists(go):
+        os.remove(go)
+    procs, outs = [], []
+    for i in range(a.procs):
+        out_i = os.path.join(a.out, f"shard_{i}")
+        cmd = [sys.executable, os.path.abspath(__file__), "--host", a.host, "--path", a.path, "--keys", a.keys,
+               "--duration", str(a.duration), "--seed", str(a.seed * 1000 + i), "--timeout", str(a.timeout),
+               "--max-inflight", str(max(1, a.max_inflight // a.procs)), "--out", out_i,
+               "--go-file", go, "--procs", "1"]
+        cmd += [x for t, r in rates.items() for x in ("--rate", f"{t}={r / a.procs}")]
+        cmd += [x for m in a.max_tokens for x in ("--max-tokens", m)]
+        if a.constant:
+            cmd.append("--constant")
+        os.makedirs(out_i, exist_ok=True)
+        procs.append(subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=open(out_i + ".log", "w")))
+        outs.append(out_i)
+    # barrier: every shard has imported everything and built its schedule before the clock starts
+    deadline = time.time() + 120
+    while not all(os.path.exists(os.path.join(o, "_ready")) for o in outs):
+        if any(pr.poll() not in (None, 0) for pr in procs) or time.time() > deadline:
+            for pr in procs:
+                pr.kill()
+            raise SystemExit(f"generator shards did not become ready; see {a.out}/shard_*.log")
+        time.sleep(0.05)
+    with open(go + ".tmp", "w") as f:
+        f.write(repr(time.time() + 1.0))
+    os.replace(go + ".tmp", go)               # atomic: shards never read a half-written file
+    codes = [pr.wait() for pr in procs]
+    os.remove(go)
+    if any(codes):
+        raise SystemExit(f"generator shard failed: exit codes {codes}; see {a.out}/shard_*.log")
+    import shutil
+    recs, cpu, planned, shards = [], 0.0, 0, []
+    for o in outs:
+        recs += read_raw(os.path.join(o, "raw_requests.csv.gz"))
+        g = json.load(open(os.path.join(o, "load_summary.json")))["generator"]
+        cpu += g["generator_cpu_s"]
+        planned += g["planned"]
+        shards.append({k: g.get(k) for k in ("planned", "generator_cpu_s", "valid", "invalid_reason")})
+        shutil.rmtree(o)          # the merged raw_requests.csv.gz holds every record
+    recs.sort(key=lambda r: r.intended_s)
+    return recs, {"generator_cpu_s": cpu, "planned": planned, "duration_s": a.duration, "procs": a.procs,
+                  "shards": shards}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="http://127.0.0.1:8000")
@@ -193,6 +256,8 @@ def main() -> None:
     ap.add_argument("--out", required=True)
     ap.add_argument("--max-tokens", action="append", default=[],
                     help="tier=N override of tokens requested per tier (default realtime=64 standard=128 batch=256)")
+    ap.add_argument("--procs", type=int, default=1, help="generator processes (raise when one process can't keep up)")
+    ap.add_argument("--go-file", default=None, help=argparse.SUPPRESS)
     a = ap.parse_args()
     rates = {k: float(v) for k, v in (x.split("=") for x in a.rate)}
     for x in a.max_tokens:
@@ -202,18 +267,30 @@ def main() -> None:
         MAX_TOKENS[t] = int(n)
     keys = json.load(open(a.keys))
     os.makedirs(a.out, exist_ok=True)
-    recs, gen = asyncio.run(run(a.host, a.path, keys, rates, a.duration, a.seed, not a.constant, a.timeout,
-                                a.max_inflight))
+    start_at = None
+    if a.go_file:                                 # shard: report ready, wait for the shared start time
+        from app.sla.contracts import CONTRACTS  # noqa: F401  (import cost paid before the clock starts)
+        open(os.path.join(a.out, "_ready"), "w").close()
+        while not os.path.exists(a.go_file):
+            time.sleep(0.01)
+        start_at = float(open(a.go_file).read())
+        os.remove(os.path.join(a.out, "_ready"))
+    if a.procs > 1:
+        recs, gen = run_sharded(a, rates)
+    else:
+        recs, gen = asyncio.run(run(a.host, a.path, keys, rates, a.duration, a.seed, not a.constant, a.timeout,
+                                    a.max_inflight, start_at))
     from app.sla.contracts import CONTRACTS
     deadlines = {t.value: c.deadline_ms for t, c in CONTRACTS.items() if t.value != "batch"}
     summ = summarize(recs, a.duration, deadlines)
     lag99 = summ["ALL"]["dispatch_lag_p99_ms"] or 0
     gen["generator_cpu_util"] = gen["generator_cpu_s"] / a.duration
+    gen.setdefault("procs", 1)
     gen["valid"] = lag99 < 50.0
     gen["invalid_reason"] = "" if gen["valid"] else f"generator dispatch lag p99 {lag99:.1f} ms >= 50 ms"
     write_raw(recs, os.path.join(a.out, "raw_requests.csv.gz"))
     json.dump({"summary": summ, "generator": gen, "rates": rates, "seed": a.seed, "duration_s": a.duration,
-               "max_tokens": MAX_TOKENS,
+               "max_tokens": MAX_TOKENS, "procs": a.procs,
                "arrival": "constant" if a.constant else "poisson"},
               open(os.path.join(a.out, "load_summary.json"), "w"), indent=2)
     print(json.dumps({"ALL": summ["ALL"], "generator": gen}, indent=2))

@@ -1,12 +1,9 @@
 """Apple Silicon power/thermal collector built on `powermetrics`.
 
-STATUS: the parser is unit-tested against a SYNTHETIC fixture shaped like
-`powermetrics -f plist` output (tests/performance/fixtures). It has NOT been run on
-Rudra's M3 from this repo's CI. Before trusting numbers:
-  1. run `sudo powermetrics --samplers cpu_power,gpu_power,thermal -i 500 -n 2 -f plist`
-     on the target Mac and confirm the keys below exist for that macOS version;
-  2. keep the machine on AC power, lid open, fixed ambient, background apps closed;
-  3. record those conditions in the run manifest.
+STATUS: power/thermal keys verified on Rudra's M3 (macOS 26, 2026-12-02 runs: 98 % sample
+coverage). Per-cluster CPU frequency/activity (`clusters`) is parsed defensively: the first
+sample's key names are recorded in `keys_seen` so a run shows whether they were present.
+Keep the machine on AC power, lid open, background apps closed.
 
 Scope of the numbers: SYSTEM-level CPU/GPU/ANE package power as reported by the
 SoC's energy model. They are not wall power, not per-process, and not per-tenant.
@@ -31,6 +28,7 @@ class PowerSample:
     ane_mw: float | None
     combined_mw: float | None
     thermal_pressure: str | None
+    clusters: dict = field(default_factory=dict)   # name -> {"mhz": float|None, "active": float|None}
 
 
 def parse_plist_sample(raw: bytes, mono_s: float) -> PowerSample:
@@ -43,9 +41,24 @@ def parse_plist_sample(raw: bytes, mono_s: float) -> PowerSample:
     parts = [p.get("cpu_power"), gpu, p.get("ane_power")]
     if combined is None and all(x is not None for x in parts):
         combined = sum(parts)
+    clusters = {}
+    for c in p.get("clusters") or []:
+        if not isinstance(c, dict) or "name" not in c:
+            continue
+        hz, idle = c.get("freq_hz"), c.get("idle_ratio")
+        clusters[str(c["name"])] = {"mhz": hz / 1e6 if isinstance(hz, (int, float)) else None,
+                                    "active": 1.0 - idle if isinstance(idle, (int, float)) else None}
     return PowerSample(mono_s=mono_s, elapsed_ns=d.get("elapsed_ns"),
                        cpu_mw=p.get("cpu_power"), gpu_mw=gpu, ane_mw=p.get("ane_power"),
-                       combined_mw=combined, thermal_pressure=d.get("thermal_pressure"))
+                       combined_mw=combined, thermal_pressure=d.get("thermal_pressure"), clusters=clusters)
+
+
+def keys_seen(raw: bytes) -> dict:
+    d = plistlib.loads(raw)
+    p = d.get("processor", {}) or {}
+    cl = [c for c in (p.get("clusters") or []) if isinstance(c, dict)]
+    return {"top": sorted(d), "processor": sorted(p), "cluster": sorted(cl[0]) if cl else [],
+            "cluster_names": [c.get("name") for c in cl]}
 
 
 def split_stream(buf: bytes) -> tuple[list[bytes], bytes]:
@@ -59,6 +72,7 @@ class PowerCollector:
     interval_ms: int = 500
     samples: list[PowerSample] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    keys: dict = field(default_factory=dict)
     _proc: subprocess.Popen | None = None
     _thread: threading.Thread | None = None
 
@@ -80,6 +94,8 @@ class PowerCollector:
             docs, buf = split_stream(buf)
             for doc in docs:
                 try:
+                    if not self.keys:
+                        self.keys = keys_seen(doc)
                     self.samples.append(parse_plist_sample(doc, time.monotonic()))
                 except Exception as e:  # noqa: BLE001 — collector must not die on one bad sample
                     self.errors.append(f"{type(e).__name__}: {e}")

@@ -43,3 +43,20 @@ def efficiency(joules: float, duration_s: float, successes: int, compliant: int,
         "j_per_generated_token": joules / tokens if tokens else None,
         "compliant_requests_per_joule": compliant / joules if joules else None,
     }
+
+
+def cluster_summary(samples, t0: float, t1: float) -> dict:
+    """Mean frequency and activity per CPU cluster over the load window. Used to test whether
+    latency changes with load are explained by the SoC's clock/core behaviour."""
+    acc: dict[str, dict[str, list[float]]] = {}
+    for x in samples:
+        if not (t0 <= x.mono_s <= t1):
+            continue
+        for name, v in (x.clusters or {}).items():
+            a = acc.setdefault(name, {"mhz": [], "active": []})
+            for k in ("mhz", "active"):
+                if v.get(k) is not None:
+                    a[k].append(v[k])
+    return {n: {"mean_mhz": (sum(a["mhz"]) / len(a["mhz"])) if a["mhz"] else None,
+                "mean_active": (sum(a["active"]) / len(a["active"])) if a["active"] else None,
+                "samples": max(len(a["mhz"]), len(a["active"]))} for n, a in sorted(acc.items())}

@@ -8,8 +8,10 @@ from app.telemetry.collectors.macos_power import parse_plist_sample, split_strea
 from app.telemetry.energy import collector_health, efficiency, integrate_joules
 
 
-def synthetic(cpu=4000.0, gpu=1000.0, ane=0.0, thermal="Nominal", combined=True):
+def synthetic(cpu=4000.0, gpu=1000.0, ane=0.0, thermal="Nominal", combined=True, clusters=None):
     proc = {"cpu_power": cpu, "gpu_power": gpu, "ane_power": ane}
+    if clusters is not None:
+        proc["clusters"] = clusters
     if combined:
         proc["combined_power"] = cpu + gpu + ane
     return plistlib.dumps({"elapsed_ns": 500_000_000, "processor": proc, "thermal_pressure": thermal})
@@ -77,3 +79,19 @@ def test_resource_sampler_sets_process_and_host_metrics():
     out = generate_latest(REGISTRY).decode()
     assert 'slaforge_process_rss_bytes{role="api"}' in out
     assert "slaforge_host_memory_available_bytes" in out
+
+
+def test_cluster_frequency_and_activity():
+    from app.telemetry.collectors.macos_power import keys_seen
+    from app.telemetry.energy import cluster_summary
+    cl = [{"name": "E-Cluster", "freq_hz": 1_000_000_000.0, "idle_ratio": 0.75},
+          {"name": "P-Cluster", "freq_hz": 3_000_000_000.0, "idle_ratio": 0.5}, "junk"]
+    a = parse_plist_sample(synthetic(clusters=cl), 1.0)
+    b = parse_plist_sample(synthetic(clusters=[{"name": "P-Cluster", "freq_hz": 1_000_000_000.0, "idle_ratio": 0.0}]), 2.0)
+    assert a.clusters["P-Cluster"] == {"mhz": 3000.0, "active": 0.5}
+    summ = cluster_summary([a, b], 0, 3)
+    assert summ["P-Cluster"]["mean_mhz"] == 2000.0 and summ["P-Cluster"]["mean_active"] == 0.75
+    assert summ["E-Cluster"]["samples"] == 1
+    assert keys_seen(synthetic(clusters=cl))["cluster_names"] == ["E-Cluster", "P-Cluster"]
+    # missing keys degrade to None, never raise
+    assert parse_plist_sample(synthetic(clusters=[{"name": "X"}]), 0).clusters["X"] == {"mhz": None, "active": None}

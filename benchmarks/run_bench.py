@@ -100,6 +100,8 @@ def main() -> None:
     ap.add_argument("--label", required=True)
     ap.add_argument("--rate", action="append", default=[], help="tier=rps")
     ap.add_argument("--duration", type=float, default=60)
+    ap.add_argument("--gen-procs", type=int, default=1,
+                    help="load-generator processes; raise it when the run is invalid for dispatch lag")
     ap.add_argument("--max-tokens", action="append", default=[],
                     help="tier=N tokens requested per tier (passed to openloop; part of the workload identity)")
     ap.add_argument("--seed", type=int, default=1)
@@ -213,6 +215,8 @@ def main() -> None:
             cmd += ["--rate", r_]
         for m_ in a.max_tokens:
             cmd += ["--max-tokens", m_]
+        if a.gen_procs > 1:
+            cmd += ["--procs", str(a.gen_procs)]
         collector = None
         if a.power:
             from app.telemetry.collectors.macos_power import PowerCollector
@@ -251,7 +255,7 @@ def main() -> None:
         if collector:
             time.sleep(1)
             collector.stop()
-            from app.telemetry.energy import collector_health, efficiency, integrate_joules
+            from app.telemetry.energy import cluster_summary, collector_health, efficiency, integrate_joules
             pts = [(x.mono_s, x.combined_mw) for x in collector.samples]
             j = integrate_joules(pts, t_load0, t_load1)
             ls = json.load(open(os.path.join(out, "load_summary.json")))["summary"]["ALL"]
@@ -260,6 +264,8 @@ def main() -> None:
                      "collector_errors": collector.errors[:20],
                      "thermal_pressure_seen": sorted({x.thermal_pressure for x in collector.samples if x.thermal_pressure}),
                      **efficiency(j, a.duration, ls["success"], int(ls["sla_compliant_goodput_rps"] * a.duration), 0),
+                     "cpu_clusters": cluster_summary(collector.samples, t_load0, t_load1),
+                     "plist_keys_seen": collector.keys,
                      "samples": [[x.mono_s - t_load0, x.cpu_mw, x.gpu_mw, x.combined_mw, x.thermal_pressure]
                                  for x in collector.samples]}
             json.dump(power, open(os.path.join(out, "power.json"), "w"))
@@ -362,9 +368,11 @@ def main() -> None:
         "deps": sh([sys.executable, "-m", "pip", "freeze"]).splitlines(),
         "workload": {"rates": dict(x.split("=") for x in a.rate), "duration_s": a.duration, "seed": a.seed,
                      "arrival": "poisson", "generator": "benchmarks/openloop.py",
-                     **({"max_tokens": dict(x.split("=") for x in a.max_tokens)} if a.max_tokens else {})},
+                     **({"max_tokens": dict(x.split("=") for x in a.max_tokens)} if a.max_tokens else {}),
+                     **({"generator_procs": a.gen_procs} if a.gen_procs > 1 else {})},
         "workload_hash": hashlib.sha256(json.dumps([sorted(a.rate), a.duration, a.seed]
-                                                 + ([sorted(a.max_tokens)] if a.max_tokens else [])).encode()).hexdigest()[:16],
+                                                 + ([sorted(a.max_tokens)] if a.max_tokens else [])
+                                                 + ([f"procs={a.gen_procs}"] if a.gen_procs > 1 else [])).encode()).hexdigest()[:16],
         "config_hash": hashlib.sha256(json.dumps([sorted(a.env), sorted(a.tier_quota), a.workers,
                                                   a.quota_rpm, a.quota_concurrency]).encode()).hexdigest()[:16],
         "valid": load["generator"]["valid"] and (recon.get("all_ok", True)),
@@ -373,7 +381,8 @@ def main() -> None:
         "artifacts": {},
     }
     for f in sorted(os.listdir(out)):
-        manifest["artifacts"][f] = sha256(os.path.join(out, f))
+        if os.path.isfile(os.path.join(out, f)):
+            manifest["artifacts"][f] = sha256(os.path.join(out, f))
     json.dump(manifest, open(os.path.join(out, "manifest.json"), "w"), indent=2)
     from benchmarks.report import write_summary_md
     write_summary_md(out)
