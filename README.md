@@ -173,7 +173,7 @@ At light load macOS keeps everything on the slow cores. That's a correlation ove
 
 **3-hour soak** (simulated models, 80 rps): **863,015 requests, 100 % success, zero errors, p99 156 ms**, exact reconciliation, `stable: true` (API and worker memory flat or falling; Postgres RSS rose ~122 MB/h, most likely cache warming, not confirmed).
 
-**DB at 10M rows (M3):** SLO query 11.6 ms (sandbox 4.9), full audit 8.0 s (sandbox 5.7). **Restore drill:** 11/11 checks pass (identical ledger hash, API serves on the restored DB).
+**DB at 10M rows (M3):** SLO query 11.6 ms (sandbox 4.9), full audit 8.0 s (sandbox 5.7). The one I'd fix next: the reconciler's "non-terminal requests" query takes 51 ms at 10M rows, and it runs often. **Restore drill:** 11/11 checks pass (identical ledger hash, API serves on the restored DB).
 
 ### 3.6 The AI performance investigator
 
@@ -211,7 +211,7 @@ I fixed logic, not thresholds: blame a component only if its stages slowed ≥ 2
 15. **The load generator was the bottleneck**, and its validity check couldn't tell "generator behind" from "server saturated" (3.5).
 16. **A reconciliation check was subtly wrong:** it compared *authenticated* requests against *everything* sent. One `503 auth_unavailable` under overload exposed it. No money involved.
 17. **Investigator:** no specificity check, no causal ordering, and a grader that scored faults that never happened (3.6).
-18. **Baselines wouldn't start on a fresh Mac:** two packages my sandbox happened to have, and a Linux-only `pg_dump` path.
+18. **The repo didn't install cleanly on a fresh Mac:** `requirements.txt` was missing `opentelemetry-sdk` and `psutil` (the very first `make test` failed on import), the V1/V0 baselines needed two packages my sandbox happened to have, and the restore drill used a Linux-only `pg_dump` path.
 19. Small console bugs: an empty chart for a single data point, a negative "analytics lag", Compare defaulting to the same run twice.
 
 **Claims I had to walk back**
@@ -243,6 +243,8 @@ I fixed logic, not thresholds: blame a component only if its stages slowed ≥ 2
 - Beyond the knee, latencies on one machine are invalid (the generator shares the saturated CPU); knees and error classes are solid.
 - The investigator knows 11 scenario types; unseen failure modes should come back POSSIBLE or INSUFFICIENT, but that isn't proven.
 - No human review of the quality sheet yet. The core-scheduling explanation is a correlation, not an intervention.
+- Sandbox soak attempt 1 had slow Postgres commits I never explained (not instrumented then; it is now).
+- CompilerBench cold-start priors are tested only against a schema-exact synthetic file, not a real CompilerBench run on the M3.
 - Full list: [REMAINING_LIMITATIONS](docs/REMAINING_LIMITATIONS.md).
 
 ## Run it
