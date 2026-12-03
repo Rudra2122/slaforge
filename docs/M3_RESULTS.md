@@ -79,10 +79,56 @@ Simulated models on purpose, so it's comparable to the sandbox soaks and stresse
 
 Load generator healthy throughout (dispatch lag p99 2.6 ms). All reconciliation checks passed at 863k requests.
 
+## 6. The sandbox experiments, rerun on the M3 (`results/experiments_m3`, `results/step13_m3.log`)
+
+Same scripts (`benchmarks/experiments.sh A R B C D`), same workloads, simulated/no-op models. 31 of 35 runs valid; the 4 invalid ones are explained below.
+
+**A — capacity. The sandbox's capacity ranking did not reproduce.** On the 2-vCPU sandbox V0 sustained ~200 rps, V1 ~300 and V2 ~200. On the M3 (8 cores) every system sustained **every load I offered** (V1 and V2 up to 400 rps, V0 up to 300) with 100 % success and zero errors. The sweep never found a knee, so on this machine durability shows up as latency, not lost capacity:
+
+| at 100 rps, 5 repeats each (R) | p50 | p95 | p99 | p99 CV |
+|---|---|---|---|---|
+| V1 (Redis-buffered, not durable) | 5.7 ± 0.5 ms | 11.7 ± 1.1 | 16.1 ± 1.6 | 0.10 |
+| V2 (two Postgres txns per request) | 7.7 ± 0.3 ms | 15.2 ± 0.6 | 19.9 ± 1.0 | 0.05 |
+
+V2 costs about +2 ms p50 and +4 ms p99 here. Odd thing I can't explain yet: latency *falls* as load rises for all three systems (V2 p50 10.9 ms at 100 rps → 4.5 ms at 400). My guess is macOS keeping work on efficiency cores / low clocks at light load, but I haven't measured it, so I'm not claiming it.
+
+**D — overload: not testable on one Mac.** At 500 rps offered, my single-process load generator fell 18–28 s behind schedule (dispatch-lag check failed), so the servers never saw real overload. Both V1 and V2 returned 0 errors, but those runs prove nothing. The sandbox result (V1: 84 HTTP 500s, V2: 0) stays a sandbox-only claim. Overloading this machine needs a multi-process generator or a second machine.
+
+**B — noisy neighbour: same conclusion, two runs invalid.**
+
+| protection | realtime goodput (of 15 rps) | realtime p99 | batch served | valid |
+|---|---|---|---|---|
+| none (one FIFO queue) | 1.1 rps | >70 s | 114.8 rps | ❌ |
+| + batch rate limit | 1.2 rps | >73 s | 103.6 rps | ❌ |
+| + batch concurrency limit | 15.0 rps | 130 ms | 39.0 rps | ✅ |
+| + tiered scheduler | 15.0 rps | **72 ms** | 32.1 rps | ✅ |
+
+The first two collapsed so badly (60+ s latencies) that requests in flight exceeded the generator's 2,000-connection cap and it fell ~20 s behind; their latencies are lower bounds. The direction is unambiguous though, and differs from the sandbox in one place: on the sandbox the batch rate limit alone rescued realtime (14.0 rps); on the M3 it didn't (1.2). 90 rps of allowed batch plus 15 realtime is right at the slots' capacity, so a rate limit alone is fragile; the concurrency limit is what reliably protects realtime. Tiered scheduling then halves realtime p99 again (130 → 72 ms; sandbox: 109 → 67), at the cost of ~18 % batch throughput.
+
+**C — routing: reproduced.** `small_first` = `always_small`: 59.8 rps standard goodput, p99 99 ms, 0 errors. `quality_first`: p99 1,949 ms against a 2 s deadline, 179 errors. `always_large`: collapses (19.8 of 59.8 rps, 1,588 errors).
+
+**Investigator: 10/11** (sandbox held-out: 11/11). The miss is a false positive: on the healthy repeat run it raised Postgres latency as a POSSIBLE cause (not CONFIRMED). I haven't changed the rules to make it pass; that would be tuning on the test set.
+
+**DB at scale (ms, EXPLAIN ANALYZE):**
+
+| query | 100k | 1M | 10M |
+|---|---|---|---|
+| SLO by tier, last hour | 0.04 | 0.39 | 11.6 |
+| tenant usage this month | 0.01 | 0.04 | 1.6 |
+| idempotency lookup | 0.003 | 0.004 | 0.02 |
+| non-terminal requests | 0.02 | 0.31 | 51 |
+| windowed recon (last hour) | 0.3 | 4.5 | 24 |
+| full audit: terminal without outbox | 20 | 211 | 7,974 |
+
+Slower than the sandbox at 10M (SLO query 4.9 → 11.6 ms, full audit ~5.7 → 8.0 s). Probably Homebrew's default Postgres memory settings, not verified. The 51 ms non-terminal query runs in the reconciler and is the one I'd look at next.
+
+**Restore drill: 11/11 checks pass** (counts, ledger hash, period balances, invariants, schema, API ready and serving on the restored DB, Redis flush and restart). Backup 0.42 s / restore 0.35 s, but on a 590 KB database, so that's not an RTO claim.
+
 ## Bugs the M3 found that the sandbox couldn't
 
 1. **Reserved realtime slot was a no-op on real models** (single generation thread). Fixed with `PriorityGate`; see §2.
 2. **Benchmark crashed on a clean machine:** model servers inherited the API's Prometheus multiprocess dir, which didn't exist yet. My sandbox had a leftover dir from earlier runs.
 3. **My tokenizer test assumed every tokenizer has a BOS token.** Qwen2 doesn't. The billing was right; the test was wrong.
 4. **`j_per_generated_token` was always null** (hard-coded 0 tokens). Now filled from delivered tokens in Postgres.
-5. **API-key revocation race:** a request that read Postgres just before a rotation committed could write the old key back into the cache, keeping it valid for up to 30 s. My docs had called that acceptable; the Mac's timing made the test fail every time. Fixed with a monotonic credential version checked atomically in Lua.
+5. **Baseline setup:** V1/V0 needed two packages my sandbox happened to have, and the restore drill hard-coded a Linux `pg_dump` path.
+6. **API-key revocation race:** a request that read Postgres just before a rotation committed could write the old key back into the cache, keeping it valid for up to 30 s. My docs had called that acceptable; the Mac's timing made the test fail every time. Fixed with a monotonic credential version checked atomically in Lua.

@@ -63,9 +63,11 @@ Over **30 minutes** (1,049 requests) with the fix: realtime **94.6 %** (p95 347 
 
 Full tables, run folders and caveats: [M3_RESULTS](docs/M3_RESULTS.md). Root cause write-up: [ROOT_CAUSE_ANALYSIS](docs/ROOT_CAUSE_ANALYSIS.md) Finding 4.
 
-## Results (Linux sandbox: gateway and ledger)
+## Results (gateway and ledger)
 
-Same machine, same open-loop Poisson workload (tier mix 20/50/30), 30 s per point. Latency is client-side, measured from the *intended* send time (coordinated-omission corrected). "Sustains" = 100% success and a valid run (load generator not starved). Full tables: [BENCHMARK_RESULTS](docs/BENCHMARK_RESULTS.md).
+> I first measured these on a 2-vCPU Linux sandbox, then reran the same scripts on my M3 ([M3_RESULTS §6](docs/M3_RESULTS.md)). Routing and noisy-neighbour conclusions reproduced. **The capacity ranking did not:** on the M3's 8 cores V0, V1 and V2 all sustained every load I offered (up to 400 rps, 0 errors), so there durability costs latency (V2 vs V1 at 100 rps: p50 7.7 vs 5.7 ms, p99 19.9 vs 16.1 ms over 5 repeats), not capacity. The overload result below is sandbox-only: on the Mac my load generator became the bottleneck first.
+
+Sandbox numbers: same machine, same open-loop Poisson workload (tier mix 20/50/30), 30 s per point. Latency is client-side, measured from the *intended* send time (coordinated-omission corrected). "Sustains" = 100% success and a valid run (load generator not starved). Full tables: [BENCHMARK_RESULTS](docs/BENCHMARK_RESULTS.md).
 
 | | sustains | p50 / p99 @100 rps | p50 / p99 @200 rps | under overload |
 |---|---|---|---|---|
@@ -96,7 +98,7 @@ Isolation isn't free: batch throughput drops, because a reserved slot sits idle 
 
 **Routing ablation: my adaptive router didn't beat the simple policy.** With the large model as the bottleneck, `always_small` delivered 59.8 rps of standard goodput at p99 96 ms with 0 errors. "Prefer the large model when feasible" ran right up against the 2 s deadline (p99 1.94 s, 114 errors). The large model's quality advantage is *assumed*, not measured (simulated backend), so I changed the default to `small_first`. The router's remaining job is failover (breaker open) and deadline fallback. The ablation also exposed a cold-start trap that rejected 100% of realtime requests for a model with no samples yet (fixed, regression-tested).
 
-**Overload (500 rps offered):** V1 returned 84 HTTP 500s; V2 returned 0, shed load with 504s, and its ledger still reconciled exactly.
+**Overload (500 rps offered, sandbox only):** V1 returned 84 HTTP 500s; V2 returned 0, shed load with 504s, and its ledger still reconciled exactly.
 
 ## Bugs my tests caught in my own V2 code
 1. **Deadlock.** `reserve()` locked the billing period and *then* inserted the request row; duplicate idempotency keys deadlocked against `complete()`. Fixed with one global lock order.
@@ -118,12 +120,12 @@ Details and the full limitation → fix → evidence table: [ENGINEERING_EVOLUTI
 | **Token-level preemption** | `PriorityGate`: one generation on the GPU at a time; lower tiers hand over at the next decode step. `PREEMPT_POLICY=none` is the ablation | M3: realtime 67.9 % → 87.5 % (3 min), 94.6 % over 30 min; unit + real-HF tests for both policies |
 | **Tracing** | OpenTelemetry spans for every stage; `traceparent` flows to the model server and, through the outbox, to the persistence worker; tail sampling keeps all errors and slow traces | `test_tracing.py`; `request_events.trace_id` links rows to traces |
 | **Router hysteresis + CompilerBench priors** | No flapping at the deadline boundary (31 switches → 1). Cold-start estimates come from CompilerBench's `runs/llm/<id>/results.json`; mismatched hardware or backend is refused | unit tests against CompilerBench's exact schema |
-| **DB at scale** | EXPLAIN ANALYZE at 100k / 1M / 10M rows. My first index (BRIN) made things *slower*; the b-tree took the SLO query from 514 → 4.9 ms at 10M | `results/db_scale/` |
+| **DB at scale** | EXPLAIN ANALYZE at 100k / 1M / 10M rows. My first index (BRIN) made things *slower*; the b-tree took the SLO query from 514 → 4.9 ms at 10M (M3: 11.6 ms) | `results/db_scale/`, `results/db_scale/m3` |
 | **Histogram accuracy** | V2 buckets estimate p95 within 10%; V1's buckets on the same data were off by +454% | `results/histogram_error/` |
-| **Crash + DR drills** | SIGKILL an API worker mid-load: its in-flight requests become `EXPIRED`, charged $0, ledger reconciles. `pg_dump` → drop → restore: identical ledger hash, API serves on the restored DB. Redis flush and restart survived | `results/crash_drill/`, `results/restore_drill/` |
+| **Crash + DR drills** | SIGKILL an API worker mid-load: its in-flight requests become `EXPIRED`, charged $0, ledger reconciles. `pg_dump` → drop → restore: identical ledger hash, API serves on the restored DB. Redis flush and restart survived. Restore drill re-run on the M3: 11/11 | `results/crash_drill/`, `results/restore_drill/` |
 | **Soaks** | Sandbox attempt 1 at 80 rps found 2 persistence-worker bugs: blocking reads timing out, and a failing step silently stopping the reconciler (its slow commits are still unexplained). Attempt 2: 143,538 requests, exact reconciliation. **M3, 3 hours: 863,015 requests, 100 % success, zero errors** | `results/soak_attempt1/`, `results/soak/`, M3_RESULTS §5 |
 | **Investigation console** | `/console`: latency percentiles over time, queue/exec/overhead split, outcomes, freshness, request lookup with trace id, CSV export, run comparison | `test_analytics_console.py` |
-| **AI performance investigator** | Typed read-only tools do all the math; findings are classed OBSERVED / POSSIBLE / CONFIRMED (only for single-variable comparisons) / INSUFFICIENT; logs are untrusted; optional LLM narration is rejected if it invents numbers | 9 real injected-fault runs + 3 derived scenarios. **First eval 9/11**; fixed two real flaws; **held-out set 11/11** |
+| **AI performance investigator** | Typed read-only tools do all the math; findings are classed OBSERVED / POSSIBLE / CONFIRMED (only for single-variable comparisons) / INSUFFICIENT; logs are untrusted; optional LLM narration is rejected if it invents numbers | 9 real injected-fault runs + 3 derived scenarios. **First eval 9/11**; fixed two real flaws; **held-out set 11/11**. Regenerated on the M3: **10/11** (one POSSIBLE false positive on a healthy run; not tuned away) |
 | **Quality eval** | 50 fixed items (QA, summarization, JSON, executed code, math), paired-bootstrap decision rule, human review sheet | M3: 1.5B beats 0.5B by +0.16 (CI +0.04 to +0.28) but is too slow for the standard deadline; human review not done yet |
 | **Power / thermal** | powermetrics → Prometheus exporter, J/request and J/token, thermal verdict that must beat competing explanations | M3, 30 min: 3.5 J/request, 88 mJ/token, `no_degradation` |
 
@@ -151,4 +153,6 @@ On a Mac with passwordless `sudo powermetrics`, add `--power` to `run_bench.py` 
 - Human review of the quality sheet, so the summarization scores mean something.
 - A routing policy that sends **batch** to the 1.5B model (its deadline allows 4.5 s) and keeps realtime/standard on 0.5B, with an A/B.
 - Make an in-progress prefill preemptible (chunked prefill); that's most of the remaining realtime gap (94.6 % vs 100 %).
+- A multi-process load generator, so I can actually overload the M3 (step D was generator-bound).
+- Explain why latency *drops* as load rises on the M3 (CPU frequency / core scheduling?).
 - A long soak with real models, and a thermal run under heavy load. The 30-min run was only ~2 W, which says nothing about a fanless Air pushed hard.

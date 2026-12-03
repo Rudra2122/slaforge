@@ -26,7 +26,9 @@ Everything in the plan is implemented and tested, and the hardware items have no
 - **Hot billing row:** every request updates its tenant's single billing-period row (twice), so one tenant's write throughput is bounded by ~1/commit latency. Fine at the measured loads (lock waits ≈ 0 in soak 2); striped counters would be needed for very hot tenants.
 - **Single node.** Not highly available.
 - **Single accelerator per model server:** generations are serialised on the GPU by design (PriorityGate). That protects realtime but caps throughput at one generation at a time per model.
-- **Durability costs capacity:** on the 2-vCPU sandbox V2 sustains ~200 rps vs V1's ~300 rps (experiment A).
+- **Durability costs capacity (sandbox) or latency (M3):** on the 2-vCPU sandbox V2 sustains ~200 rps vs V1's ~300 rps; on the M3 neither hit a limit up to 400 rps and V2 costs ~+2 ms p50 / +4 ms p99 at 100 rps.
+- **Overload on the M3 is untested:** a single-process load generator saturates before the servers do (experiment D invalid on the M3).
+- **Investigator on new hardware:** 10/11 on the M3 regeneration, one POSSIBLE-level false positive on a healthy run.
 - **Tracing** exporters: `console`, `memory`, `otlp`. Only `memory` (tests) and `none` were exercised.
 
 ## Fault-injection knobs
