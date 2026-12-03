@@ -1,0 +1,108 @@
+{
+ "started": "2026-12-03T03:50:55.843687+00:00",
+ "steps": {
+  "populate": {
+   "rows": {
+    "alembic_version": 1,
+    "api_keys": 3,
+    "budget_reservations": 1569,
+    "dead_letter_events": 0,
+    "outbox_events": 1569,
+    "request_analytics": 1569,
+    "request_events": 1569,
+    "request_ledger": 1569,
+    "request_logs": 0,
+    "sla_breaches": 0,
+    "tenant_billing_periods": 3,
+    "tenants": 0,
+    "tenants_v2": 3
+   }
+  },
+  "backup": {
+   "seconds": 0.424,
+   "bytes": 590639
+  },
+  "disaster": "DROP DATABASE",
+  "restore": {
+   "seconds_rto_measured": 0.349
+  },
+  "redis_restart": {
+   "config": {
+    "appendonly": "no",
+    "dir": "/opt/homebrew/var/db/redis",
+    "appendfsync": "everysec"
+   },
+   "xlen_before": 1000,
+   "xlen_after": 1000,
+   "restart_seconds": 0.58,
+   "note": "graceful SHUTDOWN (fsyncs). A kill -9 with appendfsync=everysec can lose up to ~1 s."
+  }
+ },
+ "before": {
+  "counts": {
+   "alembic_version": 1,
+   "api_keys": 3,
+   "budget_reservations": 1569,
+   "dead_letter_events": 0,
+   "outbox_events": 1569,
+   "request_analytics": 1569,
+   "request_events": 1569,
+   "request_ledger": 1569,
+   "request_logs": 0,
+   "sla_breaches": 0,
+   "tenant_billing_periods": 3,
+   "tenants": 0,
+   "tenants_v2": 3
+  },
+  "ledger_sha256": "c875e2f8fb82f7a68be7e6e05408ea8e3b3e822fce80d0a91d825bedda1b33f9",
+  "periods_sha256": "06350daf75f0c8ea6798c733448f462ad9f80a0b9370b9a332b179e76b48baf8",
+  "invariants": {
+   "invariant_violations": 0,
+   "completed_without_ledger": 0,
+   "settled_vs_ledger": 0,
+   "nonterminal": 0
+  },
+  "alembic": "0004_scale"
+ },
+ "after": {
+  "counts": {
+   "alembic_version": 1,
+   "api_keys": 3,
+   "budget_reservations": 1569,
+   "dead_letter_events": 0,
+   "outbox_events": 1569,
+   "request_analytics": 1569,
+   "request_events": 1569,
+   "request_ledger": 1569,
+   "request_logs": 0,
+   "sla_breaches": 0,
+   "tenant_billing_periods": 3,
+   "tenants": 0,
+   "tenants_v2": 3
+  },
+  "ledger_sha256": "c875e2f8fb82f7a68be7e6e05408ea8e3b3e822fce80d0a91d825bedda1b33f9",
+  "periods_sha256": "06350daf75f0c8ea6798c733448f462ad9f80a0b9370b9a332b179e76b48baf8",
+  "invariants": {
+   "invariant_violations": 0,
+   "completed_without_ledger": 0,
+   "settled_vs_ledger": 0,
+   "nonterminal": 0
+  },
+  "alembic": "0004_scale"
+ },
+ "checks": {
+  "counts_equal": true,
+  "ledger_hash_equal": true,
+  "period_balances_equal": true,
+  "invariants_hold": true,
+  "schema_version": "0004_scale",
+  "api_ready_on_restored_db": true,
+  "inference_after_restore": true,
+  "inference_after_redis_flush": true,
+  "ledger_reconciles_after_restore_and_redis_loss": true,
+  "persistence_recovers_after_redis_loss": true,
+  "redis_restart_stream_preserved": true
+ },
+ "passed": true,
+ "rpo": "Postgres: data since the last pg_dump (no WAL archiving configured on this single node). Redis stream: <=1 s with appendfsync=everysec on crash; outcomes are also in Postgres."
+}

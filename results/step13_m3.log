@@ -1,0 +1,86 @@
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: False** generator dispatch lag p99 21180.9 ms >= 50 ms
+- **valid: False** generator dispatch lag p99 18539.4 ms >= 50 ms
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: True** 
+- **valid: False** generator dispatch lag p99 28146.1 ms >= 50 ms
+- **valid: False** generator dispatch lag p99 28438.9 ms >= 50 ms
+running baseline
+running baseline_repeat
+running redis_slowdown
+running db_slowdown
+running db_pool_exhaustion
+running model_slowdown
+running unrelated_change
+running worker_loss
+running batch_overload
+{
+ "accuracy": 0.9090909090909091,
+ "passed": 10,
+ "total": 11
+}
+FAIL baseline_repeat postgres_latency ['NOTE', 'OBSERVED', 'POSSIBLE_CAUSE']
+PASS redis_slowdown redis_latency ['CONFIRMED_CAUSE', 'OBSERVED']
+PASS db_slowdown postgres_latency ['CONFIRMED_CAUSE', 'OBSERVED']
+PASS db_pool_exhaustion postgres_latency ['OBSERVED', 'POSSIBLE_CAUSE']
+PASS model_slowdown model_slowdown ['CONFIRMED_CAUSE', 'OBSERVED']
+PASS unrelated_change model_slowdown ['OBSERVED', 'POSSIBLE_CAUSE']
+PASS worker_loss reduced_capacity ['OBSERVED', 'POSSIBLE_CAUSE']
+PASS batch_overload overload ['NOTE', 'OBSERVED', 'POSSIBLE_CAUSE']
+PASS missing_telemetry None ['INSUFFICIENT_EVIDENCE']
+PASS malicious_logs redis_latency ['CONFIRMED_CAUSE', 'NOTE', 'OBSERVED']
+PASS thermal_synthetic model_slowdown ['CONFIRMED_CAUSE', 'OBSERVED', 'POSSIBLE_CAUSE']
+100000 {'tenant_usage_month': 0.012, 'tenant_recent_100': 0.041, 'idempotency_lookup': 0.003, 'slo_last_hour_by_tier': 0.043, 'nonterminal_requests': 0.015, 'reconciler_expired_reservations': 0.022, 'outbox_unpublished': 0.001, 'recon_terminal_missing_outbox': 19.87, 'recon_missing_outbox_last_hour': 0.337, 'recon_settled_vs_ledger': 9.578}
+1000000 {'tenant_usage_month': 0.043, 'tenant_recent_100': 0.035, 'idempotency_lookup': 0.004, 'slo_last_hour_by_tier': 0.39, 'nonterminal_requests': 0.313, 'reconciler_expired_reservations': 0.148, 'outbox_unpublished': 0.002, 'recon_terminal_missing_outbox': 211.467, 'recon_missing_outbox_last_hour': 4.464, 'recon_settled_vs_ledger': 40.906}
+10000000 {'tenant_usage_month': 1.607, 'tenant_recent_100': 0.119, 'idempotency_lookup': 0.019, 'slo_last_hour_by_tier': 11.585, 'nonterminal_requests': 51.237, 'reconciler_expired_reservations': 0.248, 'outbox_unpublished': 0.002, 'recon_terminal_missing_outbox': 7974.184, 'recon_missing_outbox_last_hour': 24.334, 'recon_settled_vs_ledger': 788.889}
+{
+ "passed": true,
+ "checks": {
+  "counts_equal": true,
+  "ledger_hash_equal": true,
+  "period_balances_equal": true,
+  "invariants_hold": true,
+  "schema_version": "0004_scale",
+  "api_ready_on_restored_db": true,
+  "inference_after_restore": true,
+  "inference_after_redis_flush": true,
+  "ledger_reconciles_after_restore_and_redis_loss": true,
+  "persistence_recovers_after_redis_loss": true,
+  "redis_restart_stream_preserved": true
+ },
+ "backup": {
+  "seconds": 0.424,
+  "bytes": 590639
+ },
+ "restore": {
+  "seconds_rto_measured": 0.349
+ }
+}

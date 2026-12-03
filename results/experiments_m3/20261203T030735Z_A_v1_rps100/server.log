@@ -1,0 +1,46 @@
+[2026-12-02 21:07:36 -0600] [90143] [INFO] Starting gunicorn 27.0.1
+[2026-12-02 21:07:36 -0600] [90143] [INFO] Listening at: http://127.0.0.1:8100 (90143)
+[2026-12-02 21:07:36 -0600] [90143] [INFO] Using worker: uvicorn.workers.UvicornWorker
+[2026-12-02 21:07:36 -0600] [90144] [INFO] Booting worker with pid: 90144
+[2026-12-02 21:07:36 -0600] [90145] [INFO] Booting worker with pid: 90145
+[2026-12-02 21:07:36 -0600] [90146] [INFO] Booting worker with pid: 90146
+[2026-12-02 21:07:36 -0600] [90147] [INFO] Booting worker with pid: 90147
+[2026-12-02 21:07:36 -0600] [90143] [INFO] Control socket listening at /Users/rudrabrahmbhatt/.gunicorn/gunicorn.ctl
+[2026-12-02 21:07:36 -0600] [90144] [INFO] Started server process [90144]
+[2026-12-02 21:07:36 -0600] [90144] [INFO] Waiting for application startup.
+[2026-12-02 21:07:36 -0600] [90144] [INFO] Application startup complete.
+[2026-12-02 21:07:36 -0600] [90145] [INFO] Started server process [90145]
+[2026-12-02 21:07:36 -0600] [90145] [INFO] Waiting for application startup.
+[2026-12-02 21:07:36 -0600] [90145] [INFO] Application startup complete.
+[2026-12-02 21:07:36 -0600] [90146] [INFO] Started server process [90146]
+[2026-12-02 21:07:36 -0600] [90146] [INFO] Waiting for application startup.
+[2026-12-02 21:07:36 -0600] [90146] [INFO] Application startup complete.
+[2026-12-02 21:07:37 -0600] [90147] [INFO] Started server process [90147]
+[2026-12-02 21:07:37 -0600] [90147] [INFO] Waiting for application startup.
+[2026-12-02 21:07:37 -0600] [90147] [INFO] Application startup complete.
+[2026-12-02 21:08:07 -0600] [90143] [INFO] Handling signal: term
+[2026-12-02 21:08:07 -0600] [90146] [INFO] Shutting down
+[2026-12-02 21:08:07 -0600] [90146] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 21:08:07 -0600] [90144] [INFO] Shutting down
+[2026-12-02 21:08:07 -0600] [90144] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 21:08:07 -0600] [90145] [INFO] Shutting down
+[2026-12-02 21:08:07 -0600] [90145] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 21:08:07 -0600] [90147] [INFO] Shutting down
+[2026-12-02 21:08:07 -0600] [90147] [INFO] Error while closing socket [Errno 9] Bad file descriptor
+[2026-12-02 21:08:07 -0600] [90146] [INFO] Waiting for application shutdown.
+[2026-12-02 21:08:07 -0600] [90146] [INFO] Application shutdown complete.
+[2026-12-02 21:08:07 -0600] [90146] [INFO] Finished server process [90146]
+[2026-12-02 21:08:07 -0600] [90144] [INFO] Waiting for application shutdown.
+[2026-12-02 21:08:07 -0600] [90144] [INFO] Application shutdown complete.
+[2026-12-02 21:08:07 -0600] [90145] [INFO] Waiting for application shutdown.
+[2026-12-02 21:08:07 -0600] [90144] [INFO] Finished server process [90144]
+[2026-12-02 21:08:07 -0600] [90145] [INFO] Application shutdown complete.
+[2026-12-02 21:08:07 -0600] [90145] [INFO] Finished server process [90145]
+[2026-12-02 21:08:07 -0600] [90147] [INFO] Waiting for application shutdown.
+[2026-12-02 21:08:07 -0600] [90147] [INFO] Application shutdown complete.
+[2026-12-02 21:08:07 -0600] [90147] [INFO] Finished server process [90147]
+[2026-12-02 21:08:07 -0600] [90143] [INFO] Worker (pid:90147) was sent SIGTERM!
+[2026-12-02 21:08:07 -0600] [90143] [INFO] Worker (pid:90146) was sent SIGTERM!
+[2026-12-02 21:08:07 -0600] [90143] [INFO] Worker (pid:90145) was sent SIGTERM!
+[2026-12-02 21:08:07 -0600] [90143] [INFO] Worker (pid:90144) was sent SIGTERM!
+[2026-12-02 21:08:07 -0600] [90143] [INFO] Shutting down: Master

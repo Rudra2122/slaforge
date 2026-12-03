@@ -1,0 +1,511 @@
+{
+ "git_commit": "ac672e7123e0d853b5098c6fe6a2bd7266fb79a4",
+ "schema_head": "0004_scale (head)",
+ "sizes": [
+  {
+   "rows": 100000,
+   "generate_s": 5.5,
+   "queries": {
+    "tenant_usage_month": {
+     "exec_ms_median": 0.012,
+     "exec_ms_all": [
+      0.01,
+      0.012,
+      0.035
+     ],
+     "plan": [
+      "Aggregate",
+      "Bitmap Heap Scan on request_events",
+      "Bitmap Index Scan using ix_req_tenant_received"
+     ],
+     "shared_hit": 9,
+     "shared_read": 0
+    },
+    "tenant_recent_100": {
+     "exec_ms_median": 0.041,
+     "exec_ms_all": [
+      0.039,
+      0.041,
+      0.092
+     ],
+     "plan": [
+      "Limit",
+      "Sort",
+      "Bitmap Heap Scan on request_events",
+      "Bitmap Index Scan using uq_req_idem"
+     ],
+     "shared_hit": 102,
+     "shared_read": 0
+    },
+    "idempotency_lookup": {
+     "exec_ms_median": 0.003,
+     "exec_ms_all": [
+      0.003,
+      0.003,
+      0.005
+     ],
+     "plan": [
+      "Index Scan on request_events using uq_req_idem"
+     ],
+     "shared_hit": 2,
+     "shared_read": 0
+    },
+    "slo_last_hour_by_tier": {
+     "exec_ms_median": 0.043,
+     "exec_ms_all": [
+      0.041,
+      0.043,
+      0.05
+     ],
+     "plan": [
+      "Aggregate",
+      "Sort",
+      "Index Scan on request_events using ix_req_received"
+     ],
+     "shared_hit": 7,
+     "shared_read": 0
+    },
+    "nonterminal_requests": {
+     "exec_ms_median": 0.015,
+     "exec_ms_all": [
+      0.015,
+      0.015,
+      0.048
+     ],
+     "plan": [
+      "Aggregate",
+      "Index Only Scan on request_events using ix_req_nonterminal"
+     ],
+     "shared_hit": 99,
+     "shared_read": 0
+    },
+    "reconciler_expired_reservations": {
+     "exec_ms_median": 0.022,
+     "exec_ms_all": [
+      0.021,
+      0.022,
+      0.064
+     ],
+     "plan": [
+      "Limit",
+      "Index Scan on budget_reservations using ix_resv_active_expiry"
+     ],
+     "shared_hit": 99,
+     "shared_read": 0
+    },
+    "outbox_unpublished": {
+     "exec_ms_median": 0.001,
+     "exec_ms_all": [
+      0.001,
+      0.001,
+      0.002
+     ],
+     "plan": [
+      "Limit",
+      "Index Only Scan on outbox_events using ix_outbox_unpublished"
+     ],
+     "shared_hit": 1,
+     "shared_read": 0
+    },
+    "recon_terminal_missing_outbox": {
+     "exec_ms_median": 19.87,
+     "exec_ms_all": [
+      19.69,
+      19.87,
+      22.197
+     ],
+     "plan": [
+      "Aggregate",
+      "Gather",
+      "Aggregate",
+      "Hash Join",
+      "Seq Scan on request_events",
+      "Hash",
+      "Seq Scan on outbox_events"
+     ],
+     "shared_hit": 3554,
+     "shared_read": 0
+    },
+    "recon_missing_outbox_last_hour": {
+     "exec_ms_median": 0.337,
+     "exec_ms_all": [
+      0.314,
+      0.337,
+      0.401
+     ],
+     "plan": [
+      "Aggregate",
+      "Nested Loop",
+      "Index Scan on request_events using ix_req_received",
+      "Index Scan on outbox_events using ix_outbox_request_id"
+     ],
+     "shared_hit": 559,
+     "shared_read": 0
+    },
+    "recon_settled_vs_ledger": {
+     "exec_ms_median": 9.578,
+     "exec_ms_all": [
+      9.419,
+      9.578,
+      10.308
+     ],
+     "plan": [
+      "Aggregate",
+      "Hash Join",
+      "Seq Scan on tenant_billing_periods",
+      "Hash",
+      "Subquery Scan",
+      "Aggregate",
+      "Seq Scan on request_ledger"
+     ],
+     "shared_hit": 1219,
+     "shared_read": 0
+    }
+   },
+   "table_mb": {
+    "request_events": 29.1,
+    "outbox_events": 22.4,
+    "request_ledger": 16.3,
+    "budget_reservations": 11.8
+   }
+  },
+  {
+   "rows": 1000000,
+   "generate_s": 53.3,
+   "queries": {
+    "tenant_usage_month": {
+     "exec_ms_median": 0.043,
+     "exec_ms_all": [
+      0.029,
+      0.043,
+      0.652
+     ],
+     "plan": [
+      "Aggregate",
+      "Bitmap Heap Scan on request_events",
+      "Bitmap Index Scan using ix_req_tenant_received"
+     ],
+     "shared_hit": 66,
+     "shared_read": 0
+    },
+    "tenant_recent_100": {
+     "exec_ms_median": 0.035,
+     "exec_ms_all": [
+      0.033,
+      0.035,
+      0.11
+     ],
+     "plan": [
+      "Limit",
+      "Index Scan on request_events using ix_req_tenant_received"
+     ],
+     "shared_hit": 103,
+     "shared_read": 0
+    },
+    "idempotency_lookup": {
+     "exec_ms_median": 0.004,
+     "exec_ms_all": [
+      0.003,
+      0.004,
+      0.011
+     ],
+     "plan": [
+      "Index Scan on request_events using uq_req_idem"
+     ],
+     "shared_hit": 3,
+     "shared_read": 0
+    },
+    "slo_last_hour_by_tier": {
+     "exec_ms_median": 0.39,
+     "exec_ms_all": [
+      0.381,
+      0.39,
+      0.478
+     ],
+     "plan": [
+      "Aggregate",
+      "Sort",
+      "Index Scan on request_events using ix_req_received"
+     ],
+     "shared_hit": 36,
+     "shared_read": 0
+    },
+    "nonterminal_requests": {
+     "exec_ms_median": 0.313,
+     "exec_ms_all": [
+      0.148,
+      0.313,
+      4.323
+     ],
+     "plan": [
+      "Aggregate",
+      "Index Only Scan on request_events using ix_req_nonterminal"
+     ],
+     "shared_hit": 984,
+     "shared_read": 0
+    },
+    "reconciler_expired_reservations": {
+     "exec_ms_median": 0.148,
+     "exec_ms_all": [
+      0.126,
+      0.148,
+      2.215
+     ],
+     "plan": [
+      "Limit",
+      "Index Scan on budget_reservations using ix_resv_active_expiry"
+     ],
+     "shared_hit": 503,
+     "shared_read": 0
+    },
+    "outbox_unpublished": {
+     "exec_ms_median": 0.002,
+     "exec_ms_all": [
+      0.001,
+      0.002,
+      0.002
+     ],
+     "plan": [
+      "Limit",
+      "Index Only Scan on outbox_events using ix_outbox_unpublished"
+     ],
+     "shared_hit": 1,
+     "shared_read": 0
+    },
+    "recon_terminal_missing_outbox": {
+     "exec_ms_median": 211.467,
+     "exec_ms_all": [
+      207.636,
+      211.467,
+      292.715
+     ],
+     "plan": [
+      "Aggregate",
+      "Gather",
+      "Aggregate",
+      "Hash Join",
+      "Seq Scan on request_events",
+      "Hash",
+      "Seq Scan on outbox_events"
+     ],
+     "shared_hit": 9284,
+     "shared_read": 25743
+    },
+    "recon_missing_outbox_last_hour": {
+     "exec_ms_median": 4.464,
+     "exec_ms_all": [
+      4.195,
+      4.464,
+      7.329
+     ],
+     "plan": [
+      "Aggregate",
+      "Nested Loop",
+      "Index Scan on request_events using ix_req_received",
+      "Index Scan on outbox_events using ix_outbox_request_id"
+     ],
+     "shared_hit": 5504,
+     "shared_read": 0
+    },
+    "recon_settled_vs_ledger": {
+     "exec_ms_median": 40.906,
+     "exec_ms_all": [
+      40.034,
+      40.906,
+      61.851
+     ],
+     "plan": [
+      "Aggregate",
+      "Hash Join",
+      "Aggregate",
+      "Gather Merge",
+      "Sort",
+      "Aggregate",
+      "Seq Scan on request_ledger",
+      "Hash",
+      "Seq Scan on tenant_billing_periods"
+     ],
+     "shared_hit": 218,
+     "shared_read": 11895
+    }
+   },
+   "table_mb": {
+    "request_events": 281.3,
+    "outbox_events": 237.0,
+    "request_ledger": 159.3,
+    "budget_reservations": 117.8
+   }
+  },
+  {
+   "rows": 10000000,
+   "generate_s": 708.6,
+   "queries": {
+    "tenant_usage_month": {
+     "exec_ms_median": 1.607,
+     "exec_ms_all": [
+      1.119,
+      1.607,
+      519.046
+     ],
+     "plan": [
+      "Aggregate",
+      "Bitmap Heap Scan on request_events",
+      "Bitmap Index Scan using ix_req_tenant_received"
+     ],
+     "shared_hit": 639,
+     "shared_read": 0
+    },
+    "tenant_recent_100": {
+     "exec_ms_median": 0.119,
+     "exec_ms_all": [
+      0.112,
+      0.119,
+      0.126
+     ],
+     "plan": [
+      "Limit",
+      "Index Scan on request_events using ix_req_tenant_received"
+     ],
+     "shared_hit": 103,
+     "shared_read": 0
+    },
+    "idempotency_lookup": {
+     "exec_ms_median": 0.019,
+     "exec_ms_all": [
+      0.017,
+      0.019,
+      5.454
+     ],
+     "plan": [
+      "Index Scan on request_events using uq_req_idem"
+     ],
+     "shared_hit": 3,
+     "shared_read": 0
+    },
+    "slo_last_hour_by_tier": {
+     "exec_ms_median": 11.585,
+     "exec_ms_all": [
+      8.088,
+      11.585,
+      65.687
+     ],
+     "plan": [
+      "Aggregate",
+      "Sort",
+      "Index Scan on request_events using ix_req_received"
+     ],
+     "shared_hit": 265,
+     "shared_read": 0
+    },
+    "nonterminal_requests": {
+     "exec_ms_median": 51.237,
+     "exec_ms_all": [
+      2.939,
+      51.237,
+      2256.3
+     ],
+     "plan": [
+      "Aggregate",
+      "Index Only Scan on request_events using ix_req_nonterminal"
+     ],
+     "shared_hit": 9839,
+     "shared_read": 0
+    },
+    "reconciler_expired_reservations": {
+     "exec_ms_median": 0.248,
+     "exec_ms_all": [
+      0.159,
+      0.248,
+      47.072
+     ],
+     "plan": [
+      "Limit",
+      "Index Scan on budget_reservations using ix_resv_active_expiry"
+     ],
+     "shared_hit": 503,
+     "shared_read": 0
+    },
+    "outbox_unpublished": {
+     "exec_ms_median": 0.002,
+     "exec_ms_all": [
+      0.002,
+      0.002,
+      0.003
+     ],
+     "plan": [
+      "Limit",
+      "Index Only Scan on outbox_events using ix_outbox_unpublished"
+     ],
+     "shared_hit": 1,
+     "shared_read": 0
+    },
+    "recon_terminal_missing_outbox": {
+     "exec_ms_median": 7974.184,
+     "exec_ms_all": [
+      7747.36,
+      7974.184,
+      9558.701
+     ],
+     "plan": [
+      "Aggregate",
+      "Gather",
+      "Aggregate",
+      "Hash Join",
+      "Seq Scan on request_events",
+      "Hash",
+      "Seq Scan on outbox_events"
+     ],
+     "shared_hit": 13309,
+     "shared_read": 342191
+    },
+    "recon_missing_outbox_last_hour": {
+     "exec_ms_median": 24.334,
+     "exec_ms_all": [
+      23.523,
+      24.334,
+      472.574
+     ],
+     "plan": [
+      "Aggregate",
+      "Gather",
+      "Aggregate",
+      "Nested Loop",
+      "Bitmap Heap Scan on request_events",
+      "Bitmap Index Scan using ix_req_received",
+      "Index Scan on outbox_events using ix_outbox_request_id"
+     ],
+     "shared_hit": 44843,
+     "shared_read": 0
+    },
+    "recon_settled_vs_ledger": {
+     "exec_ms_median": 788.889,
+     "exec_ms_all": [
+      403.55,
+      788.889,
+      2279.545
+     ],
+     "plan": [
+      "Aggregate",
+      "Hash Join",
+      "Seq Scan on tenant_billing_periods",
+      "Hash",
+      "Subquery Scan",
+      "Aggregate",
+      "Gather Merge",
+      "Sort",
+      "Aggregate",
+      "Seq Scan on request_ledger"
+     ],
+     "shared_hit": 218,
+     "shared_read": 120675
+    }
+   },
+   "table_mb": {
+    "request_events": 2998.3,
+    "outbox_events": 2520.4,
+    "request_ledger": 1708.9,
+    "budget_reservations": 1309.6
+   }
+  }
+ ]
+}
