@@ -28,8 +28,8 @@ Everything in the plan is implemented and tested, and the hardware items have no
 - **Single accelerator per model server:** generations are serialised on the GPU by design (PriorityGate). That protects realtime but caps throughput at one generation at a time per model.
 - **Durability costs capacity:** V2 saturates at ~200 rps vs V1 ~300 on the sandbox, ~800 vs ~1,000 on the M3.
 - **Total overload (M3, 1,500 rps):** V2 returns no HTTP 500s, but ~11 % of requests fail at the connection level and realtime priority is lost, because it is enforced after auth/admission. Latencies above the knee are invalid on one machine (the generator shares the saturated CPU).
-- **Investigator:** the specificity fix was validated on the sandbox sets and unit-tested on the M3 numbers; a fresh M3 held-out set is the independent check.
-- **Core-scheduling explanation** for latency falling with load is a correlation over four loads, not yet an intervention.
+- **Investigator:** 10/10 on a fresh M3 held-out set after two rounds of fixes; 11 scenario types only. Unseen failure modes are most likely reported as POSSIBLE or INSUFFICIENT, but that isn't proven. Scenario magnitudes are hardware-dependent (two didn't manifest on the M3 at sandbox sizes).
+- **Core-scheduling explanation** for latency falling with load is a correlation over four loads; one intervention attempt (`taskpolicy -b`) was too blunt to be conclusive.
 - **Tracing** exporters: `console`, `memory`, `otlp`. Only `memory` (tests) and `none` were exercised.
 
 ## Fault-injection knobs

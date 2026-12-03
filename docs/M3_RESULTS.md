@@ -104,7 +104,7 @@ So the sandbox ranking holds, about 3× higher: V1 has the most headroom and V2 
 | 200 | 5.5 | 10.9 | 1.30 W | 1,183 MHz, 35 % | **2,379 MHz, 26 %** |
 | 400 | 4.3 | 10.2 | 3.77 W | 1,390 MHz, 53 % | 2,605 MHz, 19 % |
 
-At light load macOS runs everything on the efficiency cores; once the performance cores wake up (~200 rps) p50 drops by more than half. This is a correlation across four points, not an intervention. The clean confirmation is one run with the servers pinned to the efficiency cores (`taskpolicy -b`) at 400 rps.
+At light load macOS runs everything on the efficiency cores; once the performance cores wake up (~200 rps) p50 drops by more than half. This is a correlation across four points. My one intervention attempt failed: `taskpolicy -b` at 400 rps (`…F_v2noop_power_rps400_ecore`) does much more than restrict to efficiency cores. Background QoS throttled everything, including the load generator, and p50 went to 286 *seconds*. That neither confirms nor refutes the explanation. (It did show the ledger reconciling exactly over 24,013 requests at 5-minute latencies.) A cleaner test would be the reverse: wake the performance cores at 50 rps with unrelated CPU load and see whether p50 drops.
 
 **B — noisy neighbour: same conclusion, two runs invalid.**
 
@@ -119,7 +119,15 @@ The first two collapsed so badly (60+ s latencies) that requests in flight excee
 
 **C — routing: reproduced.** `small_first` = `always_small`: 59.8 rps standard goodput, p99 99 ms, 0 errors. `quality_first`: p99 1,949 ms against a 2 s deadline, 179 errors. `always_large`: collapses (19.8 of 59.8 rps, 1,588 errors).
 
-**Investigator: 10/11 → a real logic gap, fixed.** On the healthy repeat (no fault) it named Postgres as a POSSIBLE cause. The report showed *every* stage slowed: `auth` (CPU + Redis, no Postgres) +171 %, the Postgres stages +27–45 %, the sleep-only model stage +2 %. That's the host running slower (see F), and the investigator picked Postgres only because its stage had the biggest absolute increase. It never checked whether the slowdown was **specific** to a component. New rule: blame a component only if its stages rose ≥ 2× (relative) more than any stage that doesn't use it (ignoring changes under 0.25 ms). In every real sandbox fault the own stage rose 267–4,900 % vs ≤ 90 % elsewhere; in the M3 false positive the ratio was 0.26, so the threshold isn't fitted to that one case. Both sandbox eval sets stay 11/11; unit tests use the exact M3 numbers. A fresh M3 held-out set is the real test (see RUN_ON_M3).
+**Investigator on the M3: three rounds, each fix tested on data it hadn't seen.**
+
+| set | score | what it showed |
+|---|---|---|
+| M3 regeneration of the original scenarios | 10/11 | healthy repeat blamed on Postgres, but *every* stage slowed (`auth`, which never touches Postgres, +171 %; the sleep-only model stage +2 %). The host was running slower (see F). Gap: no **specificity** check |
+| M3 held-out #1 (new seeds) | 8/11 | (a) model slowed 46 → 174 ms, queue wait rose 0.06 → 212 ms, and it blamed capacity because the queue delta was bigger: no **causal-order** rule; (b) the 75 rps batch overload didn't hurt an 8-core Mac, so "no regression" was right and the *grader* was wrong |
+| **M3 held-out #2 (new seeds, both fixes, overload 400 rps)** | **10/10** | 1 scenario didn't manifest (losing 3 of 4 workers at 80 rps didn't slow an 8-core Mac) and is reported, not counted |
+
+Fixes, all logic rather than thresholds: (1) blame a component only if its stages rose ≥ 2× more (relative) than stages that don't use it. Real faults clear that by 10–50×, the false positive was at 0.26×. (2) With unchanged load and workers, queue growth that comes with ≥ 50 % slower execution is attributed to execution. (3) The grader skips scenarios whose fault produced no user-visible change, using the raw load summaries, not the investigator. Both sandbox sets stay 11/11.
 
 **DB at scale (ms, EXPLAIN ANALYZE):**
 
@@ -143,6 +151,6 @@ Slower than the sandbox at 10M (SLO query 4.9 → 11.6 ms, full audit ~5.7 → 8
 3. **My tokenizer test assumed every tokenizer has a BOS token.** Qwen2 doesn't. The billing was right; the test was wrong.
 4. **`j_per_generated_token` was always null** (hard-coded 0 tokens). Now filled from delivered tokens in Postgres.
 5. **The load generator was the bottleneck,** and its validity check couldn't tell "generator behind" from "server saturated". Overloading also exposed a reconciliation check that compared authenticated requests against everything sent (one `503 auth_unavailable` failed it; no money involved).
-6. **Investigator blamed Postgres for a host-wide slowdown** (no specificity check).
+6. **Investigator: no specificity check, no causal ordering, and a grader that scored unmanifested faults** (three rounds of held-out sets).
 7. **Baseline setup:** V1/V0 needed two packages my sandbox happened to have, and the restore drill hard-coded a Linux `pg_dump` path.
 8. **API-key revocation race:** a request that read Postgres just before a rotation committed could write the old key back into the cache, keeping it valid for up to 30 s. My docs had called that acceptable; the Mac's timing made the test fail every time. Fixed with a monotonic credential version checked atomically in Lua.
