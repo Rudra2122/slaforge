@@ -86,6 +86,8 @@ cat results/<run_id>/stability.json      # "stable": true needs bounded RSS, bac
 ```
 
 ## 6. Re-run the sandbox experiments on the M3 (all numbers in the README)
+
+First: `pip install -r requirements-baselines.txt` (two packages the V1/V0 checkouts import).
 ```bash
 git worktree add ../v1run v1-baseline && git worktree add ../v0run v0-reconstructed
 for E in A R B C D; do benchmarks/experiments.sh $E; done

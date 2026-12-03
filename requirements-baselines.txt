@@ -1,0 +1,5 @@
+# Extra packages the V1 (v1-baseline) and V0 (v0-reconstructed) checkouts import when run by
+# benchmarks/run_bench.py --target v1 (mock models). Versions = what the sandbox baselines ran with.
+# airllm / passlib / python-jose / tenacity from V1's requirements are not imported in mock mode.
+prometheus-fastapi-instrumentator==8.1.0
+python-dotenv==1.2.3

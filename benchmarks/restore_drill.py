@@ -30,7 +30,19 @@ import httpx
 import sqlalchemy as sa
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PGBIN = os.environ.get("PGBIN", "/usr/lib/postgresql/16/bin")
+def _pgbin() -> str:
+    """PGBIN env > pg_dump on PATH (Homebrew: /opt/homebrew/opt/postgresql@16/bin) > Debian path."""
+    import shutil
+    if os.environ.get("PGBIN"):
+        return os.environ["PGBIN"]
+    for cand in (shutil.which("pg_dump"), "/opt/homebrew/opt/postgresql@16/bin/pg_dump",
+                 "/usr/local/opt/postgresql@16/bin/pg_dump", "/usr/lib/postgresql/16/bin/pg_dump"):
+        if cand and os.path.exists(cand):
+            return os.path.dirname(cand)
+    raise SystemExit("pg_dump not found: set PGBIN to the directory containing pg_dump/pg_restore")
+
+
+PGBIN = _pgbin()
 PGURL = "postgresql+psycopg2://slaforge:slaforge@localhost:5432"
 DB = "slaforge_drill"
 REDIS = "redis://localhost:6379/5"
