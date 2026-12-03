@@ -83,16 +83,28 @@ Load generator healthy throughout (dispatch lag p99 2.6 ms). All reconciliation 
 
 Same scripts (`benchmarks/experiments.sh A R B C D`), same workloads, simulated/no-op models. 31 of 35 runs valid; the 4 invalid ones are explained below.
 
-**A — capacity. The sandbox's capacity ranking did not reproduce.** On the 2-vCPU sandbox V0 sustained ~200 rps, V1 ~300 and V2 ~200. On the M3 (8 cores) every system sustained **every load I offered** (V1 and V2 up to 400 rps, V0 up to 300) with 100 % success and zero errors. The sweep never found a knee, so on this machine durability shows up as latency, not lost capacity:
+**A/E — capacity.** Experiment A (one generator process) never found a limit: every system handled everything up to 400 rps. The generator was the ceiling. I added a multi-process generator (`--gen-procs`) and split its "dispatch lag" into *generator loop lag* (the generator falling behind: run invalid) and *in-flight wait* (requests waiting for a connection slot because the server stopped answering: the server is **saturated**, and latency still counts the wait). Experiment E, 4 generator processes:
 
-| at 100 rps, 5 repeats each (R) | p50 | p95 | p99 | p99 CV |
-|---|---|---|---|---|
-| V1 (Redis-buffered, not durable) | 5.7 ± 0.5 ms | 11.7 ± 1.1 | 16.1 ± 1.6 | 0.10 |
-| V2 (two Postgres txns per request) | 7.7 ± 0.3 ms | 15.2 ± 0.6 | 19.9 ± 1.0 | 0.05 |
+| | fine at | saturated at | how it fails |
+|---|---|---|---|
+| V1 (Redis-buffered) | 800 rps (p99 29 ms) | 1,000 rps | HTTP **500s** |
+| V0 (reconstructed) | 600 rps (p99 568 ms at 800) | 1,000 rps | HTTP **500s** + connection errors |
+| V2 | 600 rps (p99 9 ms) | 800 rps | **429** load shedding; 0 HTTP 500s at every load |
 
-V2 costs about +2 ms p50 and +4 ms p99 here. Odd thing I can't explain yet: latency *falls* as load rises for all three systems (V2 p50 10.9 ms at 100 rps → 4.5 ms at 400). My guess is macOS keeping work on efficiency cores / low clocks at light load, but I haven't measured it, so I'm not claiming it.
+So the sandbox ranking holds, about 3× higher: V1 has the most headroom and V2 gives up ~25 % of it for durability. Below the knee, V2 costs ~2 ms p50 / ~4 ms p99 vs V1 at 100 rps (R, 5 repeats). Above the knee the whole Mac is CPU-bound, so the generator's own loop also lags (54–334 ms, vs 8–46 s of in-flight wait); those runs are marked invalid for latency, but the saturation point and the error classes are solid.
 
-**D — overload: not testable on one Mac.** At 500 rps offered, my single-process load generator fell 18–28 s behind schedule (dispatch-lag check failed), so the servers never saw real overload. Both V1 and V2 returned 0 errors, but those runs prove nothing. The sandbox result (V1: 84 HTTP 500s, V2: 0) stays a sandbox-only claim. Overloading this machine needs a multi-process generator or a second machine.
+**D2 — overload at 1,500 rps** (6 generator processes): V1 returned **6,927 HTTP 500s** (the sandbox finding reproduces). V2 returned **0 HTTP 500s**: 4,123 × 429, 206 × 504 deadline expiry. Two honest caveats: ~4,900 V2 requests (11 %) failed at the **connection** level (ReadError/ConnectError), and V2's realtime goodput under total overload was *worse* than V1's (8.9 vs 88.9 rps). V2's tier priority only applies after auth and admission; when the HTTP/auth layer itself is CPU-bound, everything queues in front of it. Cheap pre-auth shedding would be the fix.
+
+**F — why latency falls as load rises: the M3's core scheduling.** Same V2 run at four loads with CPU cluster telemetry (powermetrics):
+
+| offered | p50 | p99 | SoC power | efficiency cores | performance cores |
+|---|---|---|---|---|---|
+| 50 rps | 12.1 ms | 20.8 | 0.38 W | 1,083 MHz, 15 % active | **70 MHz, 2 % active** |
+| 100 | 7.0 | 18.3 | 0.73 W | 1,006 MHz, 17 % | 375 MHz, 4 % |
+| 200 | 5.5 | 10.9 | 1.30 W | 1,183 MHz, 35 % | **2,379 MHz, 26 %** |
+| 400 | 4.3 | 10.2 | 3.77 W | 1,390 MHz, 53 % | 2,605 MHz, 19 % |
+
+At light load macOS runs everything on the efficiency cores; once the performance cores wake up (~200 rps) p50 drops by more than half. This is a correlation across four points, not an intervention. The clean confirmation is one run with the servers pinned to the efficiency cores (`taskpolicy -b`) at 400 rps.
 
 **B — noisy neighbour: same conclusion, two runs invalid.**
 
@@ -107,7 +119,7 @@ The first two collapsed so badly (60+ s latencies) that requests in flight excee
 
 **C — routing: reproduced.** `small_first` = `always_small`: 59.8 rps standard goodput, p99 99 ms, 0 errors. `quality_first`: p99 1,949 ms against a 2 s deadline, 179 errors. `always_large`: collapses (19.8 of 59.8 rps, 1,588 errors).
 
-**Investigator: 10/11** (sandbox held-out: 11/11). The miss is a false positive: on the healthy repeat run it raised Postgres latency as a POSSIBLE cause (not CONFIRMED). I haven't changed the rules to make it pass; that would be tuning on the test set.
+**Investigator: 10/11 → a real logic gap, fixed.** On the healthy repeat (no fault) it named Postgres as a POSSIBLE cause. The report showed *every* stage slowed: `auth` (CPU + Redis, no Postgres) +171 %, the Postgres stages +27–45 %, the sleep-only model stage +2 %. That's the host running slower (see F), and the investigator picked Postgres only because its stage had the biggest absolute increase. It never checked whether the slowdown was **specific** to a component. New rule: blame a component only if its stages rose ≥ 2× (relative) more than any stage that doesn't use it (ignoring changes under 0.25 ms). In every real sandbox fault the own stage rose 267–4,900 % vs ≤ 90 % elsewhere; in the M3 false positive the ratio was 0.26, so the threshold isn't fitted to that one case. Both sandbox eval sets stay 11/11; unit tests use the exact M3 numbers. A fresh M3 held-out set is the real test (see RUN_ON_M3).
 
 **DB at scale (ms, EXPLAIN ANALYZE):**
 
@@ -130,5 +142,7 @@ Slower than the sandbox at 10M (SLO query 4.9 → 11.6 ms, full audit ~5.7 → 8
 2. **Benchmark crashed on a clean machine:** model servers inherited the API's Prometheus multiprocess dir, which didn't exist yet. My sandbox had a leftover dir from earlier runs.
 3. **My tokenizer test assumed every tokenizer has a BOS token.** Qwen2 doesn't. The billing was right; the test was wrong.
 4. **`j_per_generated_token` was always null** (hard-coded 0 tokens). Now filled from delivered tokens in Postgres.
-5. **Baseline setup:** V1/V0 needed two packages my sandbox happened to have, and the restore drill hard-coded a Linux `pg_dump` path.
-6. **API-key revocation race:** a request that read Postgres just before a rotation committed could write the old key back into the cache, keeping it valid for up to 30 s. My docs had called that acceptable; the Mac's timing made the test fail every time. Fixed with a monotonic credential version checked atomically in Lua.
+5. **The load generator was the bottleneck,** and its validity check couldn't tell "generator behind" from "server saturated". Overloading also exposed a reconciliation check that compared authenticated requests against everything sent (one `503 auth_unavailable` failed it; no money involved).
+6. **Investigator blamed Postgres for a host-wide slowdown** (no specificity check).
+7. **Baseline setup:** V1/V0 needed two packages my sandbox happened to have, and the restore drill hard-coded a Linux `pg_dump` path.
+8. **API-key revocation race:** a request that read Postgres just before a rotation committed could write the old key back into the cache, keeping it valid for up to 30 s. My docs had called that acceptable; the Mac's timing made the test fail every time. Fixed with a monotonic credential version checked atomically in Lua.

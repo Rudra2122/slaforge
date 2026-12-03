@@ -126,8 +126,10 @@ def evaluate(root: str) -> dict:
         classes = {f["kind"] for f in j["findings"]}
         causes = {f["category"] for f in j["findings"] if f["kind"] in ("POSSIBLE_CAUSE", "CONFIRMED_CAUSE")}
         if want_cause is None:
+            # "no fault injected": correct iff no component is blamed. A host-wide slowdown verdict
+            # (status host_wide, no top cause) names no component, so it counts as correct.
             ok = rep.top_cause is None and (want_class == "no_regression_or_noise"
-                                             and rep.status in ("no_regression", "within_noise") or
+                                             and rep.status in ("no_regression", "within_noise", "host_wide") or
                                              want_class == "INSUFFICIENT_EVIDENCE" and "INSUFFICIENT_EVIDENCE" in classes)
         elif want_cause == "thermal":
             ok = "thermal" in causes

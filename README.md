@@ -65,7 +65,7 @@ Full tables, run folders and caveats: [M3_RESULTS](docs/M3_RESULTS.md). Root cau
 
 ## Results (gateway and ledger)
 
-> I first measured these on a 2-vCPU Linux sandbox, then reran the same scripts on my M3 ([M3_RESULTS §6](docs/M3_RESULTS.md)). Routing and noisy-neighbour conclusions reproduced. **The capacity ranking did not:** on the M3's 8 cores V0, V1 and V2 all sustained every load I offered (up to 400 rps, 0 errors), so there durability costs latency (V2 vs V1 at 100 rps: p50 7.7 vs 5.7 ms, p99 19.9 vs 16.1 ms over 5 repeats), not capacity. The overload result below is sandbox-only: on the Mac my load generator became the bottleneck first.
+> I first measured these on a 2-vCPU Linux sandbox, then reran everything on my M3 ([M3_RESULTS §6](docs/M3_RESULTS.md)). On the M3 my load generator ran out of CPU before the servers did, so I made it multi-process and taught it to tell "generator behind" from "server saturated". With that, the sandbox story holds at ~3× the load: **V1 saturates at ~1,000 rps with HTTP 500s; V2 at ~800 rps with 429 load shedding and zero 500s** (also at 1,500 rps, where V1 returned 6,927 × 500). Two things V2 does *not* do well under total overload: ~11 % of requests failed at the connection level, and realtime goodput was worse than V1's, because tier priority only kicks in after auth/admission. Below the knee V2 costs ~2 ms p50 / ~4 ms p99 vs V1. Also measured: latency *falls* as load rises on the M3 because macOS keeps light work on the efficiency cores (performance cores at 70 MHz at 50 rps, 2.4 GHz at 200 rps).
 
 Sandbox numbers: same machine, same open-loop Poisson workload (tier mix 20/50/30), 30 s per point. Latency is client-side, measured from the *intended* send time (coordinated-omission corrected). "Sustains" = 100% success and a valid run (load generator not starved). Full tables: [BENCHMARK_RESULTS](docs/BENCHMARK_RESULTS.md).
 
@@ -98,7 +98,7 @@ Isolation isn't free: batch throughput drops, because a reserved slot sits idle 
 
 **Routing ablation: my adaptive router didn't beat the simple policy.** With the large model as the bottleneck, `always_small` delivered 59.8 rps of standard goodput at p99 96 ms with 0 errors. "Prefer the large model when feasible" ran right up against the 2 s deadline (p99 1.94 s, 114 errors). The large model's quality advantage is *assumed*, not measured (simulated backend), so I changed the default to `small_first`. The router's remaining job is failover (breaker open) and deadline fallback. The ablation also exposed a cold-start trap that rejected 100% of realtime requests for a model with no samples yet (fixed, regression-tested).
 
-**Overload (500 rps offered, sandbox only):** V1 returned 84 HTTP 500s; V2 returned 0, shed load with 504s, and its ledger still reconciled exactly.
+**Overload (500 rps offered, sandbox):** V1 returned 84 HTTP 500s; V2 returned 0, shed load with 504s, and its ledger still reconciled exactly.
 
 ## Bugs my tests caught in my own V2 code
 1. **Deadlock.** `reserve()` locked the billing period and *then* inserted the request row; duplicate idempotency keys deadlocked against `complete()`. Fixed with one global lock order.
@@ -125,7 +125,7 @@ Details and the full limitation → fix → evidence table: [ENGINEERING_EVOLUTI
 | **Crash + DR drills** | SIGKILL an API worker mid-load: its in-flight requests become `EXPIRED`, charged $0, ledger reconciles. `pg_dump` → drop → restore: identical ledger hash, API serves on the restored DB. Redis flush and restart survived. Restore drill re-run on the M3: 11/11 | `results/crash_drill/`, `results/restore_drill/` |
 | **Soaks** | Sandbox attempt 1 at 80 rps found 2 persistence-worker bugs: blocking reads timing out, and a failing step silently stopping the reconciler (its slow commits are still unexplained). Attempt 2: 143,538 requests, exact reconciliation. **M3, 3 hours: 863,015 requests, 100 % success, zero errors** | `results/soak_attempt1/`, `results/soak/`, M3_RESULTS §5 |
 | **Investigation console** | `/console`: latency percentiles over time, queue/exec/overhead split, outcomes, freshness, request lookup with trace id, CSV export, run comparison | `test_analytics_console.py` |
-| **AI performance investigator** | Typed read-only tools do all the math; findings are classed OBSERVED / POSSIBLE / CONFIRMED (only for single-variable comparisons) / INSUFFICIENT; logs are untrusted; optional LLM narration is rejected if it invents numbers | 9 real injected-fault runs + 3 derived scenarios. **First eval 9/11**; fixed two real flaws; **held-out set 11/11**. Regenerated on the M3: **10/11** (one POSSIBLE false positive on a healthy run; not tuned away) |
+| **AI performance investigator** | Typed read-only tools do all the math; findings are classed OBSERVED / POSSIBLE / CONFIRMED (only for single-variable comparisons) / INSUFFICIENT; logs are untrusted; optional LLM narration is rejected if it invents numbers | 9 real injected-fault runs + 3 derived scenarios. **First eval 9/11**; fixed two real flaws; **held-out set 11/11**. On the M3: **10/11**. The miss blamed Postgres for a slowdown that hit *every* stage (the host running slower). Fixed the logic, not a threshold: blame a component only if its stages slowed ≥ 2× more than stages that don't use it. Sandbox sets still 11/11 |
 | **Quality eval** | 50 fixed items (QA, summarization, JSON, executed code, math), paired-bootstrap decision rule, human review sheet | M3: 1.5B beats 0.5B by +0.16 (CI +0.04 to +0.28) but is too slow for the standard deadline; human review not done yet |
 | **Power / thermal** | powermetrics → Prometheus exporter, J/request and J/token, thermal verdict that must beat competing explanations | M3, 30 min: 3.5 J/request, 88 mJ/token, `no_degradation` |
 
@@ -143,7 +143,7 @@ curl -X POST localhost:8000/v2/inference -H "X-API-Key: <key shown once>" -H 'Id
      -H 'content-type: application/json' -d '{"prompt":"hello","max_tokens":32}'
 ```
 
-Tests (needs PG + Redis and a `slaforge_test` database): `make test` → 187 tests, no mocks for Redis atomicity or Postgres transactions.
+Tests (needs PG + Redis and a `slaforge_test` database): `make test` → 195 tests, no mocks for Redis atomicity or Postgres transactions.
 
 Benchmarks: `make bench-smoke`, or `benchmarks/experiments.sh A|R|B|C|D`. Each run writes an immutable `results/<run_id>/` with a manifest (commit, hardware fingerprint, deps, config, checksums). Compare runs with `make gate BASE=… CAND=…`.
 
@@ -153,6 +153,6 @@ On a Mac with passwordless `sudo powermetrics`, add `--power` to `run_bench.py` 
 - Human review of the quality sheet, so the summarization scores mean something.
 - A routing policy that sends **batch** to the 1.5B model (its deadline allows 4.5 s) and keeps realtime/standard on 0.5B, with an A/B.
 - Make an in-progress prefill preemptible (chunked prefill); that's most of the remaining realtime gap (94.6 % vs 100 %).
-- A multi-process load generator, so I can actually overload the M3 (step D was generator-bound).
-- Explain why latency *drops* as load rises on the M3 (CPU frequency / core scheduling?).
+- Pre-auth load shedding so tier priority survives total overload (V2's realtime goodput lost to V1 at 1,500 rps).
+- Confirm the efficiency-core explanation with an intervention (`taskpolicy -b`), not just correlation.
 - A long soak with real models, and a thermal run under heavy load. The 30-min run was only ~2 W, which says nothing about a fanless Air pushed hard.

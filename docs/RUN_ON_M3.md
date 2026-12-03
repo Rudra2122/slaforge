@@ -48,6 +48,18 @@ python benchmarks/run_bench.py --target v2 --label m3_real_preempt_$P --model-se
 done
 ```
 
+### 1c. Capacity, overload and core scheduling (M3_RESULTS §6)
+```bash
+for E in E D2 F; do benchmarks/experiments.sh $E results/experiments_m3; done
+python benchmarks/aggregate.py results/experiments_m3
+# intervention for F: same 400 rps run with everything pinned to efficiency cores
+taskpolicy -b python benchmarks/run_bench.py --target v2 --label F_v2noop_power_rps400_ecore \
+  --out-root results/experiments_m3 --rate realtime=80 --rate standard=200 --rate batch=120 \
+  --duration 60 --env BACKEND_MODE=noop --power
+# investigator: fresh held-out set (new seeds)
+python analytics_agent/evaluation/evaluate.py --generate --seed 23 --repeat-seed 5 --root results/investigator_eval_m3_heldout
+```
+
 ## 2. Model quality vs latency/cost (item 18)
 ```bash
 python -m app.model_server --model small --port 8201 &   # with the env from step 1

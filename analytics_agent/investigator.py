@@ -36,6 +36,33 @@ STAGE_HYPOTHESIS = {
     "exec": ("model_slowdown", "Model execution got slower"),
     "auth": ("auth_latency", "Authentication path got slower (cache misses / DB)"),
 }
+# Stages that a dependency-specific cause would slow. A dependency is blamed only if its stages
+# slowed clearly MORE (relative) than stages that don't touch it (specificity check).
+CATEGORY_STAGES = {
+    "postgres_latency": {"reserve", "complete"},
+    "redis_latency": {"admission"},
+    "auth_latency": {"auth"},
+    "model_slowdown": {"exec", "queue"},          # slow exec makes requests queue for slots
+    "capacity_contention": {"queue", "exec"},
+}
+SPECIFICITY_RATIO = 2.0     # own-stage relative rise must be >= 2x any other stage's
+SPECIFICITY_MIN_MS = 0.25   # ignore stages whose absolute change is tiny (relative noise near 0)
+
+
+def specificity(sa: dict, sb: dict, category: str) -> tuple[bool, dict]:
+    own = CATEGORY_STAGES.get(category)
+    if not own:
+        return True, {}
+    rel = {s: (sb[s] - sa[s]) / sa[s] for s in sa if s in sb and sa[s] > 0}
+    own_rel = max((rel[s] for s in own if s in rel), default=0.0)
+    others = {s: rel[s] for s in rel if s not in own and (sb[s] - sa[s]) >= SPECIFICITY_MIN_MS}
+    if not others:
+        return True, {"own_rel": own_rel}
+    worst = max(others, key=others.get)
+    return own_rel >= SPECIFICITY_RATIO * others[worst], {"own_rel": own_rel, "other_stage": worst,
+                                                          "other_rel": others[worst]}
+
+
 def relevant_cfg(cfg: dict, category: str) -> list[str]:
     return [k for k in cfg if k in CONFIG_KEYS.get(category, ())]
 
@@ -213,8 +240,25 @@ def investigate(base: str, cand: str, question: str = "", regress_threshold: flo
                                           "was found (correlation; see next_step to confirm).", ["E-thermal"], tv))
         except Exception as e:  # noqa: BLE001
             r.findings.append(Finding("NOTE", "thermal", f"thermal analysis failed: {type(e).__name__}"))
-    # 5 classify
+    # 5 specificity: a component is only blamed if stages that DON'T use it stayed comparatively flat.
+    # Found on the M3: a healthy repeat slowed every stage (auth +171 %, Postgres stages +27-45 %,
+    # a sleep-only stage +2 %), the signature of the whole host running slower (CPU frequency /
+    # efficiency-core scheduling, see M3_RESULTS F), and was wrongly blamed on Postgres.
     relevant = [k for k in cfg if k in CONFIG_KEYS.get(category, ())]
+    controlled = len(cfg) == 1 and bool(relevant)
+    spec_ok, spec = specificity(sa, sb, category)
+    r.add_ev("E-specificity", "specificity", {"category": category, **spec, "ratio_required": SPECIFICITY_RATIO})
+    if not controlled and not spec_ok:
+        r.findings.append(Finding(
+            "INSUFFICIENT_EVIDENCE", "host_wide",
+            f"The slowdown is not specific to {category.replace('_', ' ')}: stage '{spec['other_stage']}', which "
+            f"doesn't use that component, rose {spec['other_rel']:+.0%} vs {spec['own_rel']:+.0%} for the "
+            f"component's own stages. That pattern points at the host (CPU frequency/core scheduling, background "
+            f"load, thermal) rather than a component; no component cause is stated.",
+            ["E-stages", "E-specificity"], spec))
+        r.status = "host_wide"
+        return r
+    # 6 classify
     if len(cfg) == 1 and relevant:
         k = relevant[0]
         r.findings.append(Finding("CONFIRMED_CAUSE", category,
